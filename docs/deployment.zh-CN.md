@@ -25,7 +25,7 @@
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y ffmpeg curl
+sudo apt-get install -y ffmpeg curl libgl1 libglib2.0-0
 ```
 
 如果机器人安装了 LiteGrip 夹爪，再安装 SocketCAN 工具：
@@ -47,7 +47,7 @@ ls -l /dev/video0
 
 ## 3. 下载并校验安装包
 
-从同一个 Release 下载安装包和校验文件：
+从同一个 Release 下载安装包和校验文件。把 `VERSION` 设为 Release 页面显示的版本；示例使用 `0.1.0`：
 
 ```bash
 VERSION=0.1.0
@@ -116,7 +116,16 @@ sudo litearm setup
 /etc/litearm/client.env             可选的环境变量密钥，权限 0600
 ```
 
-向导不会打印 MQTT 密码。相机或串口无法解析时，向导会拒绝写入配置。
+向导不会打印 MQTT 密码。相机无法解析时，向导会拒绝写入配置；串口由 doctor 单独检查。
+
+默认情况下，向导保持运动门控关闭：`robot.enable_on_startup`、`robot.enable_on_connect` 和
+`inference.allow_remote_motion` 都是 false。先完成第 8 步的安全检查，再用相同参数开启：
+
+```bash
+sudo litearm setup --enable-motion
+```
+
+开启启动保持后，下一次服务启动会立即使能机械臂。保持工作区无人，物理急停可触及。
 
 无夹爪机械臂在夹爪问题中选 No。客户端随后暴露 `joint1.pos` 到 `joint7.pos`，并省略所有 LiteGrip 操作。
 
@@ -149,8 +158,16 @@ litearm logs -f
 1. 打开机器人 ID 对应的设备页面。
 2. 确认设备在线。
 3. 配置了视频流时，打开视频窗格。浏览器通过 TCP 8443 连接机器人。
-4. 在空旷工作区以低速执行第一次操作。
-5. 操作过程中确认物理急停始终可触及。
+4. 完成[安全说明](safety.zh-CN.md)中的检查，然后开启运动门控并重启：
+
+   ```bash
+   sudo litearm setup --enable-motion
+   sudo systemctl restart litearm-robot-client
+   ```
+
+   重启后机械臂会使能。保持工作区无人，物理急停可触及。
+5. 在空旷工作区以低速执行第一次操作。
+6. 操作过程中确认物理急停始终可触及。
 
 平台软件停止不是物理急停。参见[安全说明](safety.zh-CN.md)。
 
@@ -177,7 +194,7 @@ sudo litearm rollback
 
 升级会下载安装包、校验、把新版本并行安装到 `/opt/litearm-robot-client/<version>`、切换 `current` 软链接并重启服务。`/etc/litearm` 和 `/var/lib/litearm` 会保留。
 
-如果发布渠道是私有的，在 `/etc/litearm/client.env` 设置 `LITEARM_RELEASE_TOKEN`，或用 `--release-url` 传入带签名的安装包 URL。
+如果发布渠道是私有的，在 `/etc/litearm/client.env` 设置 `LITEARM_RELEASE_TOKEN`。
 
 ## 10. 卸载
 

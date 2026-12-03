@@ -25,7 +25,7 @@ Install the system packages the client uses:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y ffmpeg curl
+sudo apt-get install -y ffmpeg curl libgl1 libglib2.0-0
 ```
 
 If the robot has a LiteGrip gripper, also install the SocketCAN tools:
@@ -47,7 +47,7 @@ The arm normally appears as `/dev/ttyACM0`. The camera path is resolved by USB i
 
 ## 3. Download and verify the package
 
-Download the release artifact and the checksum file from the same release:
+Download the release artifact and the checksum file from the same release. Set `VERSION` to the version shown on the release page; the example uses `0.1.0`:
 
 ```bash
 VERSION=0.1.0
@@ -116,7 +116,15 @@ The command writes:
 /etc/litearm/client.env             optional environment secrets, mode 0600
 ```
 
-The wizard does not print the MQTT password. It also refuses to write a configuration when the camera or serial device cannot be resolved.
+The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved. The doctor checks the serial device separately.
+
+By default the wizard keeps the motion gates off: `robot.enable_on_startup`, `robot.enable_on_connect`, and `inference.allow_remote_motion` are false. Complete the safety check in step 8 first. Then enable the gates with the same values:
+
+```bash
+sudo litearm setup --enable-motion
+```
+
+Enabling startup hold energizes the arm immediately on the next service start. Keep the workspace clear and the physical emergency stop reachable.
 
 For a gripperless arm, answer No to the gripper question. The client then exposes `joint1.pos` through `joint7.pos` and omits every LiteGrip operation.
 
@@ -149,8 +157,16 @@ The service starts the client only. It does not command motion until the platfor
 1. Open the device page for the robot ID.
 2. Confirm the device is online.
 3. Open the video pane when the video stream is configured. The browser connects to the robot on TCP 8443.
-4. Run the first operation at low speed and in an unrestricted workspace.
-5. Confirm that the physical emergency stop remains reachable during the operation.
+4. Complete the safety check in [Safety](safety.md), then enable motion and restart:
+
+   ```bash
+   sudo litearm setup --enable-motion
+   sudo systemctl restart litearm-robot-client
+   ```
+
+   The arm energizes on restart. Keep the workspace clear and the physical emergency stop reachable.
+5. Run the first operation at low speed and in an unrestricted workspace.
+6. Confirm that the physical emergency stop remains reachable during the operation.
 
 The platform software stop is not a physical emergency stop. See [Safety](safety.md).
 
@@ -177,7 +193,7 @@ sudo litearm rollback
 
 An update downloads the package, verifies its checksum, installs it side by side under `/opt/litearm-robot-client/<version>`, switches the `current` symlink, and restarts the service. `/etc/litearm` and `/var/lib/litearm` are preserved.
 
-If the release channel is private, set `LITEARM_RELEASE_TOKEN` in `/etc/litearm/client.env`, or pass `--release-url` with a signed package URL.
+If the release channel is private, set `LITEARM_RELEASE_TOKEN` in `/etc/litearm/client.env`.
 
 ## 10. Uninstall
 

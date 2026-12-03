@@ -42,7 +42,7 @@ litearm logs -f
 litearm logs --since "2026-12-03 14:00"
 ```
 
-`litearm logs` 封装 `journalctl -u litearm-robot-client`。服务启动失败时，journal 会显示进入 MQTT 监听之前的启动错误。
+`litearm logs` 封装 `journalctl -u litearm-robot-client`。如果当前账号没有 journal 访问权限，执行 `sudo litearm logs`。服务启动失败时，journal 会显示进入 MQTT 监听之前的启动错误。
 
 ## 4. 升级与回滚
 

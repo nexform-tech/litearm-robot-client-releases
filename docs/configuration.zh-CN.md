@@ -62,6 +62,7 @@ sudo systemctl restart litearm-robot-client
     "model_family": "auto",
     "model_url_override": "",
     "gr00t_predict_path": "/act_multi_steps",
+    "action_chunk_execute_steps": 8,
     "auth_token_env": "LITEARM_MODEL_API_KEY"
   },
   "teleop": {
@@ -75,6 +76,8 @@ sudo systemctl restart litearm-robot-client
 ```
 
 `litearm setup` 会写入真实密码。不要把密码复制到工单、聊天或文档中。
+
+配置向导默认关闭运动门控。完成安全检查后执行 `sudo litearm setup --enable-motion` 开启启动保持和远程运动。上面的示例展示的是开启后的状态。
 
 ## 3. 机器人字段
 
@@ -129,6 +132,7 @@ sudo systemctl restart litearm-robot-client
 | `inference.model_family` | `auto` | `auto`、`gr00t`、`pi0` 或 `generic`。 |
 | `inference.model_url_override` | 空 | 本地覆盖推理服务 URL。留空时使用操作下发的 URL。 |
 | `inference.gr00t_predict_path` | `/act_multi_steps` | 动作块端点。 |
+| `inference.action_chunk_execute_steps` | `8` | 执行 8 步后请求下一个 16 步动作块，让剩余缓冲覆盖 30 Hz 下的模型延迟。 |
 | `inference.request_timeout_s` | `10.0` | 单次请求超时。 |
 | `inference.max_action_age_s` | `0.5` | 动作块最大时效。 |
 | `inference.max_arm_delta_rad` | `0.15` | 单步机械臂最大变化量。 |
