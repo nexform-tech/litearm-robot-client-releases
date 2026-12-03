@@ -18,6 +18,8 @@ The package embeds Python 3.11. You do not need a system Python installation.
 
 Download the latest package and checksums from the release page:
 
+Set `VERSION` to the version shown on the release page. The example uses `0.1.0`:
+
 ```bash
 VERSION=0.1.0
 BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"

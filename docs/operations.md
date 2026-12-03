@@ -42,7 +42,7 @@ litearm logs -f
 litearm logs --since "2026-12-03 14:00"
 ```
 
-`litearm logs` wraps `journalctl -u litearm-robot-client`. If the service fails to start, the journal shows the startup error before the service reaches the MQTT listener.
+`litearm logs` wraps `journalctl -u litearm-robot-client`. If journal access is restricted for your account, run `sudo litearm logs`. If the service fails to start, the journal shows the startup error before the service reaches the MQTT listener.
 
 ## 4. Updates and rollback
 

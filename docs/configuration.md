@@ -62,6 +62,7 @@ A gripperless robot with one wrist camera and remote inference:
     "model_family": "auto",
     "model_url_override": "",
     "gr00t_predict_path": "/act_multi_steps",
+    "action_chunk_execute_steps": 8,
     "auth_token_env": "LITEARM_MODEL_API_KEY"
   },
   "teleop": {
@@ -75,6 +76,8 @@ A gripperless robot with one wrist camera and remote inference:
 ```
 
 `litearm setup` writes the real password. Do not copy a password into a ticket, chat, or document.
+
+The setup wizard writes the motion gates off by default. Complete the safety check, then run `sudo litearm setup --enable-motion` to enable startup hold and remote motion. The example above shows the enabled state.
 
 ## 3. Robot fields
 
@@ -129,6 +132,7 @@ A fitted gripper requires measured payload mass and centre of mass. The setup wi
 | `inference.model_family` | `auto` | `auto`, `gr00t`, `pi0`, or `generic`. |
 | `inference.model_url_override` | empty | Local override for the inference service URL. Leave empty to use the URL from the operation. |
 | `inference.gr00t_predict_path` | `/act_multi_steps` | Action-chunk endpoint. |
+| `inference.action_chunk_execute_steps` | `8` | Request the next 16-step chunk after 8 executed actions so the remaining buffer covers model latency at 30 Hz. |
 | `inference.request_timeout_s` | `10.0` | Per-request timeout. |
 | `inference.max_action_age_s` | `0.5` | Maximum age of an action chunk. |
 | `inference.max_arm_delta_rad` | `0.15` | Maximum per-step arm change. |

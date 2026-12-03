@@ -18,6 +18,8 @@ LiteArm Robot Client 是运行在机器人主机上的现场服务，负责把 L
 
 从 Release 页面下载最新安装包和校验文件：
 
+把 `VERSION` 设为 Release 页面显示的版本。示例使用 `0.1.0`：
+
 ```bash
 VERSION=0.1.0
 BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"
