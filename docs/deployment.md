@@ -1,0 +1,205 @@
+English | [简体中文](deployment.zh-CN.md)
+
+This guide takes a LiteArm robot host from a fresh Ubuntu installation to a running LiteArm Robot Client service that the platform can see. It is written for field engineers and integrators who have physical access to the robot.
+
+# Deployment guide
+
+## 1. Before you start
+
+You need:
+
+- A LiteArm arm with the firmware supported by the release. Check `litearm version` and the release notes.
+- One USB camera for the wrist view. The default selector is `auto`, which resolves the camera by USB identity.
+- A LiteGrip gripper only when the robot has one. A gripperless arm uses seven joint fields.
+- A physical emergency stop within reach during every powered test.
+- An Ubuntu 22.04, 24.04, or 26.04 x86_64 host with `sudo`.
+- The device ID and MQTT credentials issued by the LiteArm cloud platform.
+- Outbound network access to the MQTT broker and the dataset object store. If remote inference is used, outbound access to the inference service URL.
+- Inbound TCP 8443 from operator browsers when the video stream is used.
+
+**Do not** install on a host that is already running another robot client that owns the serial port. Stop the other client first.
+
+## 2. Prepare the host
+
+Install the system packages the client uses:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ffmpeg curl
+```
+
+If the robot has a LiteGrip gripper, also install the SocketCAN tools:
+
+```bash
+sudo apt-get install -y can-utils
+```
+
+Connect the arm and camera. Confirm the devices exist:
+
+```bash
+ls -l /dev/ttyACM0
+ls -l /dev/video0
+```
+
+The arm normally appears as `/dev/ttyACM0`. The camera path is resolved by USB identity, so it can move between `/dev/video0` and `/dev/video2` without changing the configuration.
+
+**Do not** run the client while the arm is in an emergency-stop or fault state. Release the physical emergency stop before starting the service.
+
+## 3. Download and verify the package
+
+Download the release artifact and the checksum file from the same release:
+
+```bash
+VERSION=0.1.0
+BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"
+curl -fLO "${BASE}/litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz"
+curl -fLO "${BASE}/SHA256SUMS"
+grep "litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz" SHA256SUMS | sha256sum -c -
+```
+
+Expected result: the checksum line ends with `OK`.
+
+Extract the package:
+
+```bash
+tar -xzf "litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz"
+cd "litearm-robot-client-${VERSION}-linux-x86_64-py311"
+```
+
+If your organization provides packages through a private channel, use the URL and checksum file supplied by LiteArm support instead of the public release URL.
+
+## 4. Install
+
+Run the installer as root:
+
+```bash
+sudo ./install.sh
+```
+
+The installer:
+
+- Creates the `litearm` system user and adds it to `dialout` and `video`.
+- Installs the application under `/opt/litearm-robot-client/<version>`.
+- Creates `/etc/litearm` for configuration and `/var/lib/litearm` for datasets, calibration, and logs.
+- Installs `/usr/local/bin/litearm`.
+- Installs the `litearm-robot-client.service` systemd unit and enables it.
+- Does not start the service and does not ask for credentials.
+
+The service unit grants `CAP_NET_RAW` so the client can use SocketCAN for a LiteGrip gripper.
+
+## 5. Configure
+
+Run the setup wizard as root:
+
+```bash
+sudo litearm setup
+```
+
+The wizard asks for:
+
+| Field | Notes |
+| --- | --- |
+| Device ID | The robot ID registered on the platform. |
+| MQTT host and port | Use the values from the device registration page. The current release uses port 1883. |
+| MQTT username and password | Entered without echo and written to `/etc/litearm/config.local.json` with mode 0600. |
+| Gripper present | Select No for a seven-joint arm. Select Yes only when a LiteGrip is fitted. |
+| Camera | `auto` is recommended. A by-id path is also accepted. |
+| Dataset root | Defaults to `/var/lib/litearm/datasets`. |
+| Calibration directory | Defaults to `/var/lib/litearm/calibration`. |
+| Task instruction | The text used to train the remote-inference policy. Optional at setup. |
+| Inference URL | The deployed inference service route prefix. Optional at setup. |
+
+The command writes:
+
+```text
+/etc/litearm/config.local.json      mode 0600, owner litearm
+/etc/litearm/client.env             optional environment secrets, mode 0600
+```
+
+The wizard does not print the MQTT password. It also refuses to write a configuration when the camera or serial device cannot be resolved.
+
+For a gripperless arm, answer No to the gripper question. The client then exposes `joint1.pos` through `joint7.pos` and omits every LiteGrip operation.
+
+## 6. Verify
+
+Run the doctor:
+
+```bash
+sudo litearm doctor
+```
+
+The doctor checks the host, package, configuration, service, serial port, camera, CAN interface when configured, MQTT connectivity, the inference endpoint when configured, and free disk space. It prints `PASS`, `WARN`, or `FAIL` for each check and exits non-zero on `FAIL`.
+
+Expected result: every required check is `PASS`. Resolve `FAIL` items before starting motion. See [Troubleshooting](troubleshooting.md).
+
+## 7. Start the service
+
+```bash
+sudo systemctl enable --now litearm-robot-client
+litearm status
+litearm logs -f
+```
+
+Expected result: `status` reports `active (running)`, and the log shows the MQTT connection and the robot ID.
+
+The service starts the client only. It does not command motion until the platform sends an operation.
+
+## 8. Confirm on the platform
+
+1. Open the device page for the robot ID.
+2. Confirm the device is online.
+3. Open the video pane when the video stream is configured. The browser connects to the robot on TCP 8443.
+4. Run the first operation at low speed and in an unrestricted workspace.
+5. Confirm that the physical emergency stop remains reachable during the operation.
+
+The platform software stop is not a physical emergency stop. See [Safety](safety.md).
+
+## 9. Upgrade and roll back
+
+Check for a new release:
+
+```bash
+sudo litearm update --check
+```
+
+Install the latest release:
+
+```bash
+sudo litearm update
+```
+
+Install a specific release, or return to the previous one:
+
+```bash
+sudo litearm update --version 0.1.1
+sudo litearm rollback
+```
+
+An update downloads the package, verifies its checksum, installs it side by side under `/opt/litearm-robot-client/<version>`, switches the `current` symlink, and restarts the service. `/etc/litearm` and `/var/lib/litearm` are preserved.
+
+If the release channel is private, set `LITEARM_RELEASE_TOKEN` in `/etc/litearm/client.env`, or pass `--release-url` with a signed package URL.
+
+## 10. Uninstall
+
+```bash
+sudo litearm uninstall
+```
+
+This stops and removes the service, the CLI, and the application directories. It keeps `/etc/litearm` and `/var/lib/litearm` so a later reinstall keeps the configuration and datasets.
+
+To remove everything, including configuration and datasets:
+
+```bash
+sudo litearm uninstall --purge
+```
+
+**Do not** use `--purge` before exporting datasets that you still need.
+
+## 11. Safety boundary
+
+- Keep the physical emergency stop available during every live test.
+- Start with low speed, low torque, and a restricted workspace.
+- Confirm the payload mass and centre of mass before enabling a fitted gripper.
+- Do not treat a software stop or an MQTT disconnect as a physical emergency stop.
+
+See [Safety](safety.md) for the acceptance checklist.
