@@ -99,7 +99,7 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 | `robot.gripper_channel` | `can0` | SocketCAN interface for LiteGrip. Ignored when `gripper_present` is false. |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID. |
 
-A fitted gripper requires measured payload mass and centre of mass. The setup wizard does not measure them. Apply the values with the arm maintenance tool only when the arm is disabled and the values are known.
+A fitted gripper requires measured payload mass and centre of mass. The setup wizard does not measure them. Apply the values with `sudo litearm arm payload <kg> <x> <y> <z>` while the service is stopped and the values are known.
 
 ## 4. Dataset fields
 

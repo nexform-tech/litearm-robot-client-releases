@@ -19,7 +19,7 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | --- | --- | --- |
 | `/dev/ttyACM0` does not exist | USB cable, power, or driver | Check the cable and arm power, then replug. Use a data-capable cable. |
 | `Permission denied` on the serial port | The service user is not in `dialout` | Run `sudo usermod -aG dialout litearm`, then restart the service. |
-| Arm does not enable | Emergency stop or fault latch | Release the physical emergency stop. If the firmware reports a latched fault, follow the arm maintenance procedure; do not clear a latch without checking the cause. |
+| Arm does not enable | Emergency stop or fault latch | Release the physical emergency stop. If the firmware reports a latched fault, stop the service and run `sudo litearm arm reset`; do not clear a latch without checking the cause. |
 | Arm holds but does not move | Collection is active, or remote motion is disabled | Collection and inference are mutually exclusive. Check `inference.allow_remote_motion` and the operation state. |
 | Arm drops after a USB disconnect | The firmware watchdog tripped | Reconnect the USB device, read the arm state, and enable again after the fault is cleared. |
 

@@ -99,7 +99,7 @@ sudo systemctl restart litearm-robot-client
 | `robot.gripper_channel` | `can0` | LiteGrip 使用的 SocketCAN 接口。`gripper_present=false` 时忽略。 |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID。 |
 
-安装夹爪时，必须提供实测的负载质量和质心。配置向导不测量这些值。只有在机械臂失能且数值已知时，才用机械臂维护工具写入。
+安装夹爪时，必须提供实测的负载质量和质心。配置向导不测量这些值。只有在服务已停止且数值已知时，才用 `sudo litearm arm payload <kg> <x> <y> <z>` 写入。
 
 ## 4. 数据字段
 
