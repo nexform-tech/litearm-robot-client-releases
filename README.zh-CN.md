@@ -9,8 +9,8 @@ LiteArm Robot Client 是运行在机器人主机上的现场服务，负责把 L
 | 系统 | 状态 |
 | --- | --- |
 | Ubuntu 22.04 x86_64 | 已验证基线 |
-| Ubuntu 24.04 x86_64 | 支持；安装后执行 `litearm doctor` |
-| Ubuntu 26.04 x86_64 | 支持；安装后执行 `litearm doctor` |
+| Ubuntu 24.04 x86_64 | CI 已验证；安装后执行 `litearm doctor` |
+| Ubuntu 26.04 x86_64 | CI 已验证；安装后执行 `litearm doctor` |
 
 安装包内置 Python 3.11，不需要系统预装 Python。
 

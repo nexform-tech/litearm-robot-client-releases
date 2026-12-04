@@ -25,7 +25,13 @@
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y ffmpeg curl libgl1 libglib2.0-0
+sudo apt-get install -y ffmpeg curl libgl1
+# Ubuntu 24.04 及以后版本重命名了 GLib 运行时包。
+if apt-cache show libglib2.0-0t64 >/dev/null 2>&1; then
+  sudo apt-get install -y libglib2.0-0t64
+else
+  sudo apt-get install -y libglib2.0-0
+fi
 ```
 
 如果机器人安装了 LiteGrip 夹爪，再安装 SocketCAN 工具：
@@ -128,6 +134,28 @@ sudo litearm setup --enable-motion
 开启启动保持后，下一次服务启动会立即使能机械臂。保持工作区无人，物理急停可触及。
 
 无夹爪机械臂在夹爪问题中选 No。客户端随后暴露 `joint1.pos` 到 `joint7.pos`，并省略所有 LiteGrip 操作。
+
+### 机械臂维护
+
+执行任何机械臂命令前先停止服务，串口只能由一个进程占用：
+
+```bash
+sudo systemctl stop litearm-robot-client
+sudo litearm arm state
+```
+
+命令：
+
+- `state`：读取使能状态、固件模式、故障位、关节角和负载参数。
+- `reset`：清除 EMERGENCY 和故障锁存。先释放物理急停并确认原因。
+- `enable`：使能机械臂；`home`：回到零位（会运动，先扶稳）。
+- `payload <kg> <x> <y> <z>`：设置法兰坐标系下的末端负载质量和质心，单位为米。安装夹爪时必须实测。
+
+客户端服务运行期间，`litearm arm` 会拒绝执行。维护完成后重启服务：
+
+```bash
+sudo systemctl start litearm-robot-client
+```
 
 ## 6. 自检
 

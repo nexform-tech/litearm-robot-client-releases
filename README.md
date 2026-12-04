@@ -9,8 +9,8 @@ LiteArm Robot Client is the on-site service that connects LiteArm robot arms to 
 | System | Status |
 | --- | --- |
 | Ubuntu 22.04 x86_64 | Validated baseline |
-| Ubuntu 24.04 x86_64 | Supported; run `litearm doctor` after install |
-| Ubuntu 26.04 x86_64 | Supported; run `litearm doctor` after install |
+| Ubuntu 24.04 x86_64 | Validated in CI; run `litearm doctor` after install |
+| Ubuntu 26.04 x86_64 | Validated in CI; run `litearm doctor` after install |
 
 The package embeds Python 3.11. You do not need a system Python installation.
 

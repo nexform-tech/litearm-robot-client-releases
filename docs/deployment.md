@@ -25,7 +25,13 @@ Install the system packages the client uses:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y ffmpeg curl libgl1 libglib2.0-0
+sudo apt-get install -y ffmpeg curl libgl1
+# Ubuntu 24.04 and later renamed the GLib runtime package.
+if apt-cache show libglib2.0-0t64 >/dev/null 2>&1; then
+  sudo apt-get install -y libglib2.0-0t64
+else
+  sudo apt-get install -y libglib2.0-0
+fi
 ```
 
 If the robot has a LiteGrip gripper, also install the SocketCAN tools:
@@ -127,6 +133,28 @@ sudo litearm setup --enable-motion
 Enabling startup hold energizes the arm immediately on the next service start. Keep the workspace clear and the physical emergency stop reachable.
 
 For a gripperless arm, answer No to the gripper question. The client then exposes `joint1.pos` through `joint7.pos` and omits every LiteGrip operation.
+
+### Arm maintenance
+
+Stop the service before any arm command; it owns the serial port:
+
+```bash
+sudo systemctl stop litearm-robot-client
+sudo litearm arm state
+```
+
+Commands:
+
+- `state` reads the enable state, firmware mode, fault flags, joint angles, and payload.
+- `reset` clears EMERGENCY and fault latches. Release the physical emergency stop and check the cause first.
+- `enable` enables the arm; `home` moves to the zero pose and requires support.
+- `payload <kg> <x> <y> <z>` sets the end-effector mass and centre of mass in the flange frame, in metres. Measure the values for a fitted gripper.
+
+`litearm arm` refuses to run while the client service is active. Restart the service after maintenance:
+
+```bash
+sudo systemctl start litearm-robot-client
+```
 
 ## 6. Verify
 
