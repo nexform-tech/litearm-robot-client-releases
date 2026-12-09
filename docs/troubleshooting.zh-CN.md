@@ -28,11 +28,26 @@
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | `wrist` 相机无法解析 | 没有 `/dev/video*`，或相机被占用 | 执行 `ls -l /dev/video*`。关闭其他相机程序，重新插拔相机。 |
-| 重启后相机序号变化 | 序号不稳定 | 使用 `index_or_path: "auto"` 或 `/dev/v4l/by-id/...` 路径。 |
-| 视频窗格黑屏 | 防火墙、证书或网络 | 放行 TCP 8443 入站，在浏览器中信任机器人证书，确认浏览器能访问机器人主机。 |
-| 平台没有视频流 | `video_streams` 为空，或相机名称不一致 | 确认 `video_streams.left_wrist_camera`，然后重启服务。 |
+| `front` 相机无法解析 | 双相机 selector 仍是 `auto` 或未配置 | 为每路相机设置显式且不同的 `index_or_path`。`auto` 只适用于单相机。 |
+| 重启后相机序号变化 | 序号不稳定 | 使用 `index_or_path: "auto"` 或 `/dev/v4l/by-id/...` 路径。双相机时每路各用一个 by-id 路径。 |
+| 视频窗格黑屏 | 防火墙、证书或网络 | 放行 TCP 8443 和 8444 入站，在浏览器中信任机器人证书，确认浏览器能访问机器人主机。 |
+| 平台没有视频流 | `video_streams` 为空，或相机名称不一致 | 确认窗格条目后重启服务。遥操录制模式的默认窗格是 `left_wrist_camera`（8443）和 `head_camera`（8444）。 |
+| 第二个视频窗格不出现 | `video_streams` 只有第一条 URL，或窗格名不一致 | 添加两条 URL，或让客户端从旧的单条配置推导第二个端口。用 `video_stream.camera_slots` 覆盖窗格名。 |
 
-## 4. MQTT 与平台
+## 4. 数据采集
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `teleop.connect` 返回 400，日志提示 record stream 未就绪 | 上游遥操或桥未运行，或从臂未跟随 | 以固定版本启动上游 master、follower GUI 和桥，确认稳定跟随后重试。 |
+| `teleop.connect` 约 10 秒后返回 400 | 桥锁存了中断，例如 `teleop_stopped` | 查看客户端日志中的 reason。重启桥和上游遥操；不要只重新点击“启动遥操”。 |
+| 日志报告 upstream SHA 不匹配 | 上游遥操不是 commit `975e337` | 以固定版本重启上游进程，并重启桥。 |
+| 日志报告参考 commit 不匹配 | `reference_root` 指向了错误的检出 | 把 `reference_root` 指向固定的 `lerobot_robot_litearm` 检出，然后重启服务。 |
+| 录制中 episode 被丢弃 | 桥帧过期、从臂 fault、watchdog 或夹爪无效 | recorder 会中止且不保存半截 episode。处理桥状态，发送 `teleop.disconnect`，再重新连接。 |
+| `teleop.stop_recording` 超时 | 视频编码队列满，或回退到 PyAV 编码 | 检查 `ffmpeg`、视频目录权限和磁盘空间。断开或上传前等待 `Encoded` 日志。 |
+| `teleop.upload` 返回 409 | 采集会话仍然存在 | 发送 `teleop.disconnect`，等待 `idle` 后再上传。 |
+| `inference.prepare` 返回 400 | 遥操桥仍在 17449 监听 | 先停止上游遥操。采集和推理不能同时运行。 |
+
+## 5. MQTT 与平台
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
@@ -41,25 +56,26 @@
 | 平台显示设备离线 | 服务停止、MQTT 断开或机器人 ID 错误 | 运行 `litearm status` 和 `litearm logs`。确认 `mqtt.robot_id` 等于 `robot.id`。 |
 | 平台命令超时 | 出站防火墙或 Broker DNS | 确认到 Broker 主机和端口的出站网络。 |
 
-## 5. 推理
+## 6. 推理
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| prepare 报健康检查失败 | 推理 URL 或网络 | 在机器人主机上访问 `<url>/health`。使用 route prefix，不要使用 dashboard 地址。 |
+| prepare 报健康检查失败 | 推理 URL 或网络 | `gr00t_http` 在机器人主机上访问 `<url>/health`。HTTP MessagePack 传输的 prepare 只检查 TCP，确认主机和端口，并使用 route prefix，不要使用 dashboard 地址。 |
 | prepare 报任务指令错误 | 任务文本为空 | 把 `inference.task_instruction` 设为训练文本。 |
 | 动作因过期被拒绝 | 推理延迟超过 `max_action_age_s` | 降低 `control_hz`、增大 `action_chunk_execute_steps`，或与 LiteArm 支持人员评估时效上限。 |
 | 动作因变化量限制被拒绝 | 模型输出与当前姿态差异过大 | 让机械臂接近训练初始姿态，或与 LiteArm 支持人员评估 `max_arm_delta_rad`。未经安全评审不要提高限制。 |
 | 模型返回 HTTP 401 或 403 | 模型 Token 缺失或过期 | 把当前 Token 写入 `/etc/litearm/client.env` 中 `inference.auth_token_env` 指定的变量，然后重启。 |
 
-## 6. 服务与日志
+## 7. 服务与日志
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | 服务启动后立即退出 | 配置无效或设备缺失 | `litearm logs` 显示启动错误。运行 `litearm doctor`。 |
+| doctor 报告 `configuration decode` FAIL | 配置中有未知字段或无效组合 | 对照已安装版本的[配置参考](configuration.zh-CN.md)检查文件。安装夹爪时传入启动负载值，并保持机械臂和夹爪使能标志一致。 |
 | 服务无法访问串口 | 另一个进程占用了 `/dev/ttyACM0` | 停止另一个客户端。串口只能由一个进程占用。 |
 | 录制过程中磁盘写满 | 数据集目录位于小分区 | 把 `dataset.root` 指向更大的磁盘，或归档数据集。 |
 
-## 7. 诊断包
+## 8. 诊断包
 
 上面的表格无法解决时：
 

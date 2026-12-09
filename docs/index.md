@@ -7,6 +7,7 @@ This directory documents LiteArm Robot Client for field engineers and integrator
 ## Start here
 
 - [Deployment guide](deployment.md): install the package, configure the device, and start the service.
+- [Data collection](data-collection.md): configure and run isomorphic teleoperation recording.
 - [Configuration reference](configuration.md): every customer-facing configuration field.
 - [Operations](operations.md): CLI commands, systemd, logs, updates, rollback, and diagnostics.
 

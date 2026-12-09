@@ -6,6 +6,8 @@ This page points to the installation procedure for LiteArm Robot Client. The cli
 
 Follow the [deployment guide](deployment.md). It covers prerequisites, package verification, installation, configuration, service startup, and the first platform check.
 
+The setup wizard covers the single-camera drag mode. For the default isomorphic teleoperation collection mode, continue with the [data collection guide](data-collection.md) after installation.
+
 The short version, after downloading the release package:
 
 ```bash

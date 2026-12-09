@@ -34,6 +34,9 @@ sudo systemctl stop litearm-robot-client
 
 **不要**对客户端进程使用 `kill -9`。强制终止可能让机械臂失去受控保持。使用 `litearm stop` 或 `systemctl stop`。
 
+遥操录制模式下，`teleop.stop_recording` 会在相机视频编码完成前返回。停止服务、断开或上传之前，先等待
+`Encoded N video(s) for episode` 日志。强制停止会丢失仍在编码队列中的视频。
+
 ## 3. 日志
 
 ```bash
@@ -80,6 +83,8 @@ sudo litearm diag --output /tmp/litearm-diag.tar.gz
 - 最近的服务日志。
 - USB、串口、视频和 CAN 设备摘要。
 
+配置 `collection_robot` 时，doctor 输出还会覆盖固定的参考检出、桥端口、两路相机 selector 和夹爪标定来源。
+
 诊断包不包含 MQTT 密码、模型 Token、对象存储密钥或带签名的 URL。发送到组织外部之前请先检查压缩包内容。
 
 ## 6. 备份与恢复
@@ -120,6 +125,7 @@ sudo systemctl start litearm-robot-client
 
 - 保持 `/etc/litearm/config.local.json` 和 `client.env` 权限为 0600。
 - 把机器人主机放在可信网络或 VPN 中。当前版本通过 1883 端口连接 MQTT Broker。
-- 只允许使用视频流的操作员网络访问 TCP 8443。
+- 只允许使用视频流的操作员网络访问 TCP 8443 和 8444。
+- 遥操录制桥保持在 `127.0.0.1:17449`，不要把桥端口暴露到网络。
 - 不要以 `root` 运行客户端。
 - 未经检查内容，不要把诊断包发送到组织外部。

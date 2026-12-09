@@ -10,12 +10,13 @@ You need:
 
 - A LiteArm arm with the firmware supported by the release. Check `litearm version` and the release notes.
 - One USB camera for the wrist view. The default selector is `auto`, which resolves the camera by USB identity.
+- A second `front` camera and the upstream `litearm-teleop-isomorphic` process when you use the default collection mode. See the [data collection guide](data-collection.md).
 - A LiteGrip gripper only when the robot has one. A gripperless arm uses seven joint fields.
 - A physical emergency stop within reach during every powered test.
 - An Ubuntu 22.04, 24.04, or 26.04 x86_64 host with `sudo`.
 - The device ID and MQTT credentials issued by the LiteArm cloud platform.
 - Outbound network access to the MQTT broker and the dataset object store. If remote inference is used, outbound access to the inference service URL.
-- Inbound TCP 8443 from operator browsers when the video stream is used.
+- Inbound TCP 8443 and 8444 from operator browsers when the video stream is used.
 
 **Do not** install on a host that is already running another robot client that owns the serial port. Stop the other client first.
 
@@ -114,6 +115,7 @@ The wizard asks for:
 | Calibration directory | Defaults to `/var/lib/litearm/calibration`. |
 | Task instruction | The text used to train the remote-inference policy. Optional at setup. |
 | Inference URL | The deployed inference service route prefix. Optional at setup. |
+| Gripper payload | Only when motion is enabled during setup: the measured payload mass and centre of mass. |
 
 The command writes:
 
@@ -122,7 +124,9 @@ The command writes:
 /etc/litearm/client.env             optional environment secrets, mode 0600
 ```
 
-The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved. The doctor checks the serial device separately.
+The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved, or when the resulting configuration does not decode with the client schema. The doctor checks the serial device separately.
+
+The wizard configures the `wrist` camera only. For a dual-camera deployment or the teleoperation record mode, add the `front` camera with an explicit by-id selector; `auto` is single-camera only.
 
 By default the wizard keeps the motion gates off: `robot.enable_on_startup`, `robot.enable_on_connect`, and `inference.allow_remote_motion` are false. Complete the safety check in step 8 first. Then enable the gates with the same values:
 
@@ -130,9 +134,34 @@ By default the wizard keeps the motion gates off: `robot.enable_on_startup`, `ro
 sudo litearm setup --enable-motion
 ```
 
+For a robot with a LiteGrip, measure the payload first, then pass the values or
+answer the prompts:
+
+```bash
+sudo litearm setup --enable-motion \
+  --startup-payload-mass-kg 0.6 \
+  --startup-payload-com 0.0 0.0 0.03
+```
+
+The wizard writes `robot.gripper_enable_on_connect` together with the arm
+enable flags, so the arm and gripper always enable as one motion group. The
+client applies the configured payload at startup while the arm is disabled and
+verifies the readback before enabling.
+
 Enabling startup hold energizes the arm immediately on the next service start. Keep the workspace clear and the physical emergency stop reachable.
 
 For a gripperless arm, answer No to the gripper question. The client then exposes `joint1.pos` through `joint7.pos` and omits every LiteGrip operation.
+
+### Teleoperation record mode
+
+The wizard writes the legacy single-camera drag mode (`litearm_echo` with
+`dataset.action_source=previous_state`). The default collection mode records an
+upstream isomorphic teleoperation process instead. It adds the
+`collection_robot` and `collection_teleop` sections and requires
+`dataset.action_source=current_action` and `robot.enable_on_startup=false`.
+Follow the [data collection guide](data-collection.md) to add the sections and
+start the upstream teleoperation. **Do not** rerun `litearm setup` after
+applying that configuration; the wizard rewrites the drag-mode defaults.
 
 ### Arm maintenance
 
@@ -164,9 +193,9 @@ Run the doctor:
 sudo litearm doctor
 ```
 
-The doctor checks the host, package, configuration, service, serial port, camera, CAN interface when configured, MQTT connectivity, the inference endpoint when configured, and free disk space. It prints `PASS`, `WARN`, or `FAIL` for each check and exits non-zero on `FAIL`.
+The doctor checks the host, package, configuration, service, serial port, cameras, CAN interface when configured, MQTT connectivity, the inference endpoint when configured, and free disk space. When `collection_robot` is configured, it also checks the pinned reference checkout, the bridge port, both camera selectors, and the gripper calibration source. It prints `PASS`, `WARN`, or `FAIL` for each check and exits non-zero on `FAIL`.
 
-Expected result: every required check is `PASS`. Resolve `FAIL` items before starting motion. See [Troubleshooting](troubleshooting.md).
+Expected result: every required check is `PASS`. Resolve `FAIL` items before starting motion. In the teleoperation record mode, start the upstream teleoperation and bridge before the doctor run so the bridge port check can pass. See [Troubleshooting](troubleshooting.md).
 
 ## 7. Start the service
 
@@ -178,19 +207,21 @@ litearm logs -f
 
 Expected result: `status` reports `active (running)`, and the log shows the MQTT connection and the robot ID.
 
-The service starts the client only. It does not command motion until the platform sends an operation.
+The service starts the client only. It does not command motion until the platform sends an operation. In the teleoperation record mode, start the upstream teleoperation and the record bridge before the platform connects a collection session; the client waits for a valid bridge frame and fails `teleop.connect` when the bridge is missing.
 
 ## 8. Confirm on the platform
 
 1. Open the device page for the robot ID.
 2. Confirm the device is online.
-3. Open the video pane when the video stream is configured. The browser connects to the robot on TCP 8443.
+3. Open the video panes when the video stream is configured. The browser connects to the robot on TCP 8443 for `wrist` and 8444 for `front` in the teleoperation record mode.
 4. Complete the safety check in [Safety](safety.md), then enable motion and restart:
 
    ```bash
    sudo litearm setup --enable-motion
    sudo systemctl restart litearm-robot-client
    ```
+
+   With a LiteGrip, add `--startup-payload-mass-kg 0.6 --startup-payload-com 0.0 0.0 0.03` using the values you measured for that gripper.
 
    The arm energizes on restart. Keep the workspace clear and the physical emergency stop reachable.
 5. Run the first operation at low speed and in an unrestricted workspace.

@@ -1,6 +1,6 @@
 English | [简体中文](README.zh-CN.md)
 
-LiteArm Robot Client is the on-site service that connects LiteArm robot arms to the LiteArm cloud platform. It handles device registration over MQTT, camera recording, dataset upload, and remote inference. This repository publishes the portable Linux package and the customer documentation.
+LiteArm Robot Client is the on-site service that connects LiteArm robot arms to the LiteArm cloud platform. It handles device registration over MQTT, isomorphic teleoperation recording, dataset upload, and remote inference. This repository publishes the portable Linux package and the customer documentation.
 
 # LiteArm Robot Client
 
@@ -41,10 +41,20 @@ sudo systemctl enable --now litearm-robot-client
 
 Read the [deployment guide](docs/deployment.md) before connecting hardware.
 
+## Data collection
+
+The default collection mode records an upstream isomorphic teleoperation
+process. The upstream process owns both arms, the grippers, and the servo
+loops; the client records the follower state, the leader target, and `wrist`
+and `front` camera streams without opening the follower serial port or a
+gripper CAN bus. Configure the mode and run a session with the
+[data collection guide](docs/data-collection.md).
+
 ## Documentation
 
 - [Documentation index](docs/index.md)
 - [Deployment guide](docs/deployment.md)
+- [Data collection guide](docs/data-collection.md)
 - [Configuration reference](docs/configuration.md)
 - [Operations](docs/operations.md)
 - [Troubleshooting](docs/troubleshooting.md)

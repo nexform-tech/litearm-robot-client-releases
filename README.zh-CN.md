@@ -1,6 +1,6 @@
 [English](README.md) | 简体中文
 
-LiteArm Robot Client 是运行在机器人主机上的现场服务，负责把 LiteArm 机械臂接入 LiteArm 云平台，完成 MQTT 设备连接、相机录制、数据集上传和远程推理。本仓库发布 Linux 便携安装包和客户文档。
+LiteArm Robot Client 是运行在机器人主机上的现场服务，负责把 LiteArm 机械臂接入 LiteArm 云平台，完成 MQTT 设备连接、同构遥操录制、数据集上传和远程推理。本仓库发布 Linux 便携安装包和客户文档。
 
 # LiteArm Robot Client
 
@@ -41,10 +41,15 @@ sudo systemctl enable --now litearm-robot-client
 
 连接硬件前请先阅读[部署指南](docs/deployment.zh-CN.md)。
 
+## 数据采集
+
+默认采集模式录制上游同构遥操过程。上游进程持有两条臂、两个夹爪和伺服环；客户端录制从臂状态、主臂目标以及 `wrist`、`front` 两路相机画面，不打开从臂串口或夹爪 CAN。配置方式和采集流程见[数据采集指南](docs/data-collection.zh-CN.md)。
+
 ## 文档
 
 - [文档索引](docs/index.zh-CN.md)
 - [部署指南](docs/deployment.zh-CN.md)
+- [数据采集指南](docs/data-collection.zh-CN.md)
 - [配置参考](docs/configuration.zh-CN.md)
 - [运维手册](docs/operations.zh-CN.md)
 - [故障排查](docs/troubleshooting.zh-CN.md)

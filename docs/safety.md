@@ -36,19 +36,41 @@ Run the first motion in a restricted workspace and at low speed:
 3. Confirm the workspace limits and cable routing.
 4. Confirm the camera view covers the task area.
 5. Record one short episode and review the data before a full session.
-6. For remote inference, keep the arm near the training initial pose and watch the first action chunk before allowing a longer run.
+6. In the teleoperation record mode, confirm that the bridge reports a valid
+   frame and that the recorder reaches `recording` before you move the leader.
+7. For remote inference, keep the arm near the training initial pose and watch the first action chunk before allowing a longer run.
 
 **Do not** run the first motion unattended. **Do not** raise `max_arm_delta_rad`, `max_action_age_s`, or speed limits without a safety review.
 
-## 5. Remote inference
+## 5. Isomorphic teleoperation collection
+
+In the default collection mode, the upstream `litearm-teleop-isomorphic`
+process is the only writer of both arms and both grippers. The client is
+read-only: it does not open the follower CDC port or a gripper CAN bus, and its
+`stop_motion` hook stops only the recorder loop.
+
+- Enable, start, and stop the arms through the upstream GUI. The client does
+  not manage the upstream lifecycle.
+- **Do not** kill the upstream process to stop a session. That drops the
+  firmware hold. Stop teleoperation through the GUI.
+- Set the leader payload for the teach pendant and the follower payload for the
+  fitted gripper. Measure both; do not copy the leader value to the follower.
+- The upstream GUI and the client must use the same physical gripper
+  calibration.
+- **Do not** start remote inference while the bridge port is listening. The
+  client refuses `inference.prepare` with 400 for this reason.
+- If the bridge reports a fault, watchdog, or latched stop, stop the upstream
+  teleoperation and resolve the cause before restarting the bridge.
+
+## 6. Remote inference
 
 Remote actions are untrusted input. The client validates the schema, feature order, finite values, timestamps, latency, and per-step deltas before dispatch. These local checks are the last line of defense; they do not make an incorrect policy safe.
 
-Collection and remote inference are mutually exclusive. Exactly one control loop may write arm and gripper targets.
+Collection and remote inference are mutually exclusive. Exactly one control loop may write arm and gripper targets. In the teleoperation record mode, that writer is the upstream teleoperation process; the client only records.
 
 If the arm is not fitted with a gripper, the client dispatches only the seven arm targets. A fixed gripper value used by an eight-dimensional model belongs to the model interface and does not enter robot feedback or training data.
 
-## 6. Emergency response
+## 7. Emergency response
 
 1. Press the physical emergency stop.
 2. Keep people clear of the arm.
@@ -57,7 +79,7 @@ If the arm is not fitted with a gripper, the client dispatches only the seven ar
 5. Do not clear the emergency or fault latch until the cause is known.
 6. Generate `litearm diag` before restarting if the failure may repeat.
 
-## 7. Operator responsibilities
+## 8. Operator responsibilities
 
 - Only trained operators may enable and test the robot.
 - The operator must remain present during powered tests.

@@ -32,7 +32,13 @@ sudo systemctl stop litearm-robot-client
 
 The service runs as the `litearm` user with supplementary groups `dialout` and `video`, and with `CAP_NET_RAW` for SocketCAN. It logs to journald.
 
-**Do not** use `kill -9` on the client process. A forced kill can drop the arm out of a controlled hold. Use `litearm stop` or `systemctl stop`.
+**Do not** use `kill -9` on the client process. A forced kill can drop the arm
+out of a controlled hold. Use `litearm stop` or `systemctl stop`.
+
+In the teleoperation record mode, `teleop.stop_recording` returns before the
+camera videos finish encoding. Wait for the `Encoded N video(s) for episode`
+log before you stop the service, disconnect, or upload. A forced stop loses
+the videos still in the encoding queue.
 
 ## 3. Logs
 
@@ -80,6 +86,10 @@ The bundle contains:
 - Recent service logs.
 - USB, serial, video, and CAN device summaries.
 
+When `collection_robot` is configured, the doctor output also covers the pinned
+reference checkout, the bridge port, both camera selectors, and the gripper
+calibration source.
+
 The bundle never contains the MQTT password, model tokens, object-storage secrets, or signed URLs. Inspect the archive before sending it outside your organization.
 
 ## 6. Backup and restore
@@ -120,6 +130,7 @@ sudo systemctl start litearm-robot-client
 
 - Keep `/etc/litearm/config.local.json` and `client.env` at mode 0600.
 - Place the robot host on a trusted network or VPN. The current release connects to the MQTT broker on port 1883.
-- Restrict inbound access to TCP 8443 to the operator network that uses the video stream.
+- Restrict inbound access to TCP 8443 and 8444 to the operator network that uses the video stream.
+- Keep the teleoperation record bridge on `127.0.0.1:17449`. Do not expose the bridge port to the network.
 - Do not run the client as `root`.
 - Do not share diagnostic bundles outside your organization without reviewing their contents.
