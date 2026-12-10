@@ -32,6 +32,7 @@ A gripperless robot with one wrist camera and remote inference:
     "gripper_present": false,
     "calibration_dir": "/var/lib/litearm/calibration",
     "enable_on_startup": true,
+    "enable_on_connect": true,
     "cameras": {
       "wrist": {
         "type": "opencv",
@@ -46,7 +47,7 @@ A gripperless robot with one wrist camera and remote inference:
     "root": "/var/lib/litearm/datasets",
     "fps": 30,
     "video": true,
-    "action_source": "previous_state"
+    "action_source": "next_state"
   },
   "mqtt": {
     "broker_host": "mqtt.example.com",
@@ -67,7 +68,7 @@ A gripperless robot with one wrist camera and remote inference:
   },
   "teleop": {
     "type": "litearm_echo",
-    "passive_recording": true
+    "passive_recording": false
   },
   "video_streams": {
     "left_wrist_camera": "https://robot-host:8443"
@@ -81,17 +82,22 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 
 ## 3. Robot fields
 
+The defaults below are the client schema defaults. Where `litearm setup` writes a different value, the description says so.
+
 | Field | Default | Description |
 | --- | --- | --- |
 | `robot.type` | `litearm_grip_camera` | Robot plugin name. Keep this value. |
 | `robot.id` | none | Device ID registered on the platform. |
 | `robot.port` | `null` | Serial port. `null` selects the STM32 CDC device automatically. |
-| `robot.gripper_present` | `true` | `false` exposes `joint1.pos` through `joint7.pos` and disables LiteGrip operations. |
-| `robot.calibration_dir` | `/var/lib/litearm/calibration` | Per-device calibration files. |
-| `robot.enable_on_startup` | `true` | Enable the arm and hold the current pose before MQTT starts. |
-| `robot.enable_on_connect` | `true` | Enable the arm when an operation connects. |
+| `robot.gripper_present` | `true` | `false` exposes `joint1.pos` through `joint7.pos` and disables LiteGrip operations. The setup wizard defaults to No (`false`). |
+| `robot.calibration_dir` | `null` | Per-device calibration files. `litearm setup` writes `/var/lib/litearm/calibration`. |
+| `robot.enable_on_startup` | `false` | Enable the arm and hold the current pose before MQTT starts. `litearm setup --enable-motion` sets it to `true`. |
+| `robot.enable_on_connect` | `false` | Enable the arm when an operation connects. `litearm setup --enable-motion` sets it to `true`. |
+| `robot.gripper_enable_on_connect` | `false` | Enable LiteGrip when an operation connects. Must equal `robot.enable_on_connect` when `gripper_present` is true. |
+| `robot.startup_payload_mass_kg` | `null` | Measured end-effector payload mass in kg. Required with a fitted gripper and startup enable. |
+| `robot.startup_payload_com_m` | `null` | Measured payload centre of mass in the flange frame, `[x, y, z]` in metres. |
 | `robot.disable_on_disconnect` | `false` | Keep the arm enabled after an operation disconnects. |
-| `robot.zero_gravity_on_collection` | `true` | Enter drag-teach mode during collection. |
+| `robot.zero_gravity_on_collection` | `false` | Enter drag-teach mode during collection. The setup wizard writes `true`. |
 | `robot.cameras.wrist.index_or_path` | `auto` | `auto` resolves by USB identity; a by-id path is also accepted. |
 | `robot.cameras.wrist.width` | `640` | Capture width. |
 | `robot.cameras.wrist.height` | `480` | Capture height. |
@@ -99,7 +105,13 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 | `robot.gripper_channel` | `can0` | SocketCAN interface for LiteGrip. Ignored when `gripper_present` is false. |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID. |
 
-A fitted gripper requires measured payload mass and centre of mass. The setup wizard does not measure them. Apply the values with `sudo litearm arm payload <kg> <x> <y> <z>` while the service is stopped and the values are known.
+In zero-gravity drag mode (`robot.zero_gravity_on_collection=true`), you may set `robot.gripper_enable_on_connect=false` with `robot.enable_on_connect=true` and `teleop.passive_recording=false`. The client enables the gripper with zero torque so you can open and close the jaws by hand. Do not disable the motor to free the jaws.
+
+A fitted gripper requires measured payload mass and centre of mass. The setup wizard asks for them when motion is enabled; only the operator can measure them. The client applies the configured values at startup while the arm is disabled and verifies the readback before enabling. `sudo litearm arm payload <kg> <x> <y> <z>` applies the same values during maintenance.
+
+Keep `robot.calibration_dir`, `dataset.root`, and `inference.inference_log_path` absolute. `litearm setup` writes paths under `/var/lib/litearm`; a relative path in a hand-edited file resolves against the service directory and can be replaced during an upgrade.
+
+`litearm doctor` decodes the whole file with the same schema as the service startup. An unknown field, a wrong value type, or an invalid combination such as mismatched arm and gripper enable flags is reported as a `configuration decode` failure.
 
 ## 4. Dataset fields
 
@@ -108,7 +120,7 @@ A fitted gripper requires measured payload mass and centre of mass. The setup wi
 | `dataset.root` | `/var/lib/litearm/datasets` | Dataset root. Keep it on a disk with free space for recordings. |
 | `dataset.fps` | `30` | Recording frame rate. |
 | `dataset.video` | `true` | Encode video. |
-| `dataset.action_source` | `previous_state` | Label each frame with the preceding successful state from the same episode. |
+| `dataset.action_source` | `current_action` | `current_action` labels each frame with the same-frame state. `previous_state` labels it with the preceding state; `next_state` labels it with the next successfully recorded state and is what `litearm setup` writes. A dataset must use one rule; start a new dataset when the rule changes. |
 | `dataset.push_to_hub` | `false` | Upload to the Hugging Face Hub. Leave false for platform uploads. |
 
 ## 5. MQTT fields
@@ -128,7 +140,7 @@ A fitted gripper requires measured payload mass and centre of mass. The setup wi
 | --- | --- | --- |
 | `inference.allow_remote_motion` | `false` | Local motion permission. Remote actions are dispatched only when this is true and a session is started. |
 | `inference.task_instruction` | empty | Task text sent to the policy. Set the text used during training. |
-| `inference.model_protocol` | `auto` | `auto`, `gr00t_http`, `http_json`, `openpi_websocket`, or `disabled`. |
+| `inference.model_protocol` | `auto` | `auto`, `http_json`, `pi05_http`, `openpi_websocket`, legacy `gr00t_http`, or `disabled`. |
 | `inference.model_family` | `auto` | `auto`, `gr00t`, `pi0`, or `generic`. |
 | `inference.model_url_override` | empty | Local override for the inference service URL. Leave empty to use the URL from the operation. |
 | `inference.gr00t_predict_path` | `/act_multi_steps` | Action-chunk endpoint. |
@@ -144,8 +156,8 @@ Remote inference is optional. A deployment that only collects data leaves `model
 
 | Field | Description |
 | --- | --- |
-| `teleop.type` | `litearm_echo` for the passive echo teleoperator. |
-| `teleop.passive_recording` | `true` records measured joint poses without sending motor targets. |
+| `teleop.type` | `litearm_echo` for the echo teleoperator. |
+| `teleop.passive_recording` | `true` records measured joint poses without sending motor targets. Set `false` when `robot.enable_on_connect=true`; `litearm_echo` rejects the combination. |
 | `video_streams.left_wrist_camera` | Public URL that the platform reports to the browser. Use `https://<robot-host>:8443`. |
 
 ## 8. Secrets

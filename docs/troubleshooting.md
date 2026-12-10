@@ -56,6 +56,7 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | Symptom | Cause | Action |
 | --- | --- | --- |
 | Service exits immediately after start | Invalid configuration or a missing device | `litearm logs` shows the startup error. Run `litearm doctor`. |
+| Doctor reports `configuration decode` FAIL | Unknown field or an invalid combination in the configuration | Compare the file with the installed [configuration reference](configuration.md). Pass the startup payload values for a fitted gripper, and keep the arm and gripper enable flags equal. |
 | Service cannot access the serial port | Another process owns `/dev/ttyACM0` | Stop the other client. Only one process may own the serial port. |
 | Disk fills during recording | Dataset root on a small partition | Point `dataset.root` to a larger disk, or archive datasets. |
 
