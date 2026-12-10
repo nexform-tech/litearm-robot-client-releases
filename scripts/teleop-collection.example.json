@@ -1,0 +1,135 @@
+{
+  "teleop": null,
+  "robot": {
+    "type": "litearm_grip_camera",
+    "id": "REPLACE_WITH_ROBOT_ID",
+    "port": "/dev/serial/by-id/REPLACE_WITH_FOLLOWER_CDC",
+    "calibration_dir": "/var/lib/litearm/calibration",
+    "enable_on_startup": false,
+    "enable_on_connect": false,
+    "disable_on_disconnect": false,
+    "zero_gravity_on_collection": false,
+    "gripper_present": true,
+    "gripper_channel": "can0",
+    "gripper_can_id": 8,
+    "gripper_enable_on_connect": false,
+    "gripper_disable_on_disconnect": true,
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json",
+    "cameras": {
+      "wrist": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/REPLACE_WITH_WRIST_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      },
+      "front": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/REPLACE_WITH_FRONT_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      }
+    }
+  },
+  "collection_robot": {
+    "type": "litearm_teleop_mirror",
+    "id": "REPLACE_WITH_ROBOT_ID-teleop-record",
+    "reference_root": "/opt/litearm/reference/lerobot_robot_litearm",
+    "reference_commit": "316355cc17ad9a7dc6084a6ce4fff18989d26866",
+    "record_host": "127.0.0.1",
+    "record_port": 17449,
+    "arm_id": "armA",
+    "session_id": "litearm-teleop-record",
+    "topic_prefix": "litearm/record_bridge/v1",
+    "record_protocol": "gui_bridge",
+    "require_gripper": true,
+    "max_master_age_ms": 100.0,
+    "max_tick_age_ms": 100.0,
+    "max_grip_age_ms": 100.0,
+    "assume_same_clock": true,
+    "stale_s": 0.3,
+    "first_frame_timeout_s": 10.0,
+    "gripper_action_mode": "continuous",
+    "gripper_channel": "can0",
+    "gripper_can_id": 8,
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json",
+    "gripper_mount": null,
+    "camera_fourcc": null,
+    "camera_timeout_ms": 200,
+    "action_tolerance": 0.0001,
+    "cameras": {
+      "wrist": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/REPLACE_WITH_WRIST_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      },
+      "front": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/REPLACE_WITH_FRONT_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      }
+    }
+  },
+  "collection_teleop": {
+    "type": "litearm_teleop_action",
+    "id": "REPLACE_WITH_ROBOT_ID-teleop-action",
+    "reference_root": "/opt/litearm/reference/lerobot_robot_litearm",
+    "reference_commit": "316355cc17ad9a7dc6084a6ce4fff18989d26866",
+    "record_host": "127.0.0.1",
+    "record_port": 17449,
+    "arm_id": "armA",
+    "session_id": "litearm-teleop-record",
+    "topic_prefix": "litearm/record_bridge/v1",
+    "record_protocol": "gui_bridge",
+    "require_gripper": true,
+    "max_master_age_ms": 100.0,
+    "max_tick_age_ms": 100.0,
+    "max_grip_age_ms": 100.0,
+    "assume_same_clock": true,
+    "stale_s": 0.3,
+    "first_frame_timeout_s": 10.0,
+    "gripper_action_mode": "continuous"
+  },
+  "dataset": {
+    "action_source": "current_action",
+    "root": "/var/lib/litearm/datasets",
+    "fps": 30,
+    "video": true,
+    "vcodec": "h264",
+    "push_to_hub": false
+  },
+  "video_stream": {
+    "port": 8443,
+    "bind_host": "0.0.0.0",
+    "cert_dir": "/var/lib/litearm/video-certs",
+    "fps": 30,
+    "camera_slots": {}
+  },
+  "video_streams": {
+    "left_wrist_camera": "https://REPLACE_WITH_ROBOT_HOST:8443",
+    "head_camera": "https://REPLACE_WITH_ROBOT_HOST:8444"
+  },
+  "inference": {
+    "allow_remote_motion": false,
+    "model_protocol": "disabled",
+    "model_family": "auto",
+    "control_hz": 30.0,
+    "max_action_age_s": 0.5,
+    "max_inference_latency_s": 0.5,
+    "max_arm_delta_rad": 0.15,
+    "max_gripper_delta_mm": 5.0
+  },
+  "mqtt": {
+    "broker_host": "REPLACE_WITH_MQTT_HOST",
+    "broker_port": 1883,
+    "robot_id": "REPLACE_WITH_ROBOT_ID",
+    "client_id": "GID_robot@@@REPLACE_WITH_ROBOT_ID",
+    "username": "REPLACE_WITH_MQTT_USERNAME",
+    "password": "REPLACE_WITH_MQTT_PASSWORD"
+  }
+}
