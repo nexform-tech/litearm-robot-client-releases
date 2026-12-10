@@ -53,10 +53,10 @@ ls -l /dev/video0
 
 ## 3. 下载并校验安装包
 
-从同一个 Release 下载安装包和校验文件。把 `VERSION` 设为 Release 页面显示的版本；示例使用 `0.1.0`：
+从同一个 Release 下载安装包和校验文件。把 `VERSION` 设为 Release 页面显示的版本；示例使用 `0.8.0`：
 
 ```bash
-VERSION=0.1.0
+VERSION=0.8.0
 BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"
 curl -fLO "${BASE}/litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz"
 curl -fLO "${BASE}/SHA256SUMS"
@@ -114,6 +114,7 @@ sudo litearm setup
 | 标定目录 | 默认 `/var/lib/litearm/calibration`。 |
 | 任务指令 | 训练远程推理策略时使用的文本。可在配置时留空。 |
 | 推理 URL | 已部署推理服务的 route prefix。可在配置时留空。 |
+| 夹爪负载 | 仅在配置时开启运动的情况下询问：实测的负载质量和质心。 |
 
 命令会写入：
 
@@ -122,7 +123,7 @@ sudo litearm setup
 /etc/litearm/client.env             可选的环境变量密钥，权限 0600
 ```
 
-向导不会打印 MQTT 密码。相机无法解析时，向导会拒绝写入配置；串口由 doctor 单独检查。
+向导不会打印 MQTT 密码。相机无法解析，或生成的配置无法按客户端 schema 解码时，向导会拒绝写入配置；串口由 doctor 单独检查。
 
 默认情况下，向导保持运动门控关闭：`robot.enable_on_startup`、`robot.enable_on_connect` 和
 `inference.allow_remote_motion` 都是 false。先完成第 8 步的安全检查，再用相同参数开启：
@@ -130,6 +131,16 @@ sudo litearm setup
 ```bash
 sudo litearm setup --enable-motion
 ```
+
+有 LiteGrip 的机器人先测量负载，然后传入数值或按提示输入：
+
+```bash
+sudo litearm setup --enable-motion \
+  --startup-payload-mass-kg 0.6 \
+  --startup-payload-com 0.0 0.0 0.03
+```
+
+向导会把 `robot.gripper_enable_on_connect` 与机械臂使能开关一起写入，确保机械臂和夹爪作为一个运动组同时使能。客户端启动时会在机械臂未使能的状态下应用配置的负载，并在使能前校验回读值。
 
 开启启动保持后，下一次服务启动会立即使能机械臂。保持工作区无人，物理急停可触及。
 
@@ -216,7 +227,7 @@ sudo litearm update
 安装指定版本，或回到上一个版本：
 
 ```bash
-sudo litearm update --version 0.1.1
+sudo litearm update --version 0.8.0
 sudo litearm rollback
 ```
 

@@ -53,10 +53,11 @@ The arm normally appears as `/dev/ttyACM0`. The camera path is resolved by USB i
 
 ## 3. Download and verify the package
 
-Download the release artifact and the checksum file from the same release. Set `VERSION` to the version shown on the release page; the example uses `0.1.0`:
+Download the release artifact and the checksum file from the same release. Set
+`VERSION` to the version shown on the release page; the example uses `0.8.0`:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.8.0
 BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"
 curl -fLO "${BASE}/litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz"
 curl -fLO "${BASE}/SHA256SUMS"
@@ -114,6 +115,7 @@ The wizard asks for:
 | Calibration directory | Defaults to `/var/lib/litearm/calibration`. |
 | Task instruction | The text used to train the remote-inference policy. Optional at setup. |
 | Inference URL | The deployed inference service route prefix. Optional at setup. |
+| Gripper payload | Only when motion is enabled during setup: the measured payload mass and centre of mass. |
 
 The command writes:
 
@@ -122,13 +124,23 @@ The command writes:
 /etc/litearm/client.env             optional environment secrets, mode 0600
 ```
 
-The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved. The doctor checks the serial device separately.
+The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved, or when the resulting configuration does not decode with the client schema. The doctor checks the serial device separately.
 
 By default the wizard keeps the motion gates off: `robot.enable_on_startup`, `robot.enable_on_connect`, and `inference.allow_remote_motion` are false. Complete the safety check in step 8 first. Then enable the gates with the same values:
 
 ```bash
 sudo litearm setup --enable-motion
 ```
+
+For a robot with a LiteGrip, measure the payload first, then pass the values or answer the prompts:
+
+```bash
+sudo litearm setup --enable-motion \
+  --startup-payload-mass-kg 0.6 \
+  --startup-payload-com 0.0 0.0 0.03
+```
+
+The wizard writes `robot.gripper_enable_on_connect` together with the arm enable flags, so the arm and gripper always enable as one motion group. The client applies the configured payload at startup while the arm is disabled and verifies the readback before enabling.
 
 Enabling startup hold energizes the arm immediately on the next service start. Keep the workspace clear and the physical emergency stop reachable.
 
@@ -215,7 +227,7 @@ sudo litearm update
 Install a specific release, or return to the previous one:
 
 ```bash
-sudo litearm update --version 0.1.1
+sudo litearm update --version 0.8.0
 sudo litearm rollback
 ```
 

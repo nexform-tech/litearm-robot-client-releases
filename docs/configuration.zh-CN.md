@@ -32,6 +32,7 @@ sudo systemctl restart litearm-robot-client
     "gripper_present": false,
     "calibration_dir": "/var/lib/litearm/calibration",
     "enable_on_startup": true,
+    "enable_on_connect": true,
     "cameras": {
       "wrist": {
         "type": "opencv",
@@ -46,7 +47,7 @@ sudo systemctl restart litearm-robot-client
     "root": "/var/lib/litearm/datasets",
     "fps": 30,
     "video": true,
-    "action_source": "previous_state"
+    "action_source": "next_state"
   },
   "mqtt": {
     "broker_host": "mqtt.example.com",
@@ -67,7 +68,7 @@ sudo systemctl restart litearm-robot-client
   },
   "teleop": {
     "type": "litearm_echo",
-    "passive_recording": true
+    "passive_recording": false
   },
   "video_streams": {
     "left_wrist_camera": "https://robot-host:8443"
@@ -81,17 +82,22 @@ sudo systemctl restart litearm-robot-client
 
 ## 3. 机器人字段
 
+下表中的默认值是客户端 schema 默认值。`litearm setup` 写入不同值时，会在说明中注明。
+
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `robot.type` | `litearm_grip_camera` | 机器人插件名。保持该值。 |
 | `robot.id` | 无 | 平台注册的设备 ID。 |
 | `robot.port` | `null` | 串口。`null` 自动选择 STM32 CDC 设备。 |
-| `robot.gripper_present` | `true` | `false` 暴露 `joint1.pos` 到 `joint7.pos`，并禁用 LiteGrip 操作。 |
-| `robot.calibration_dir` | `/var/lib/litearm/calibration` | 每台设备独立的标定文件。 |
-| `robot.enable_on_startup` | `true` | MQTT 启动前使能机械臂并保持当前姿态。 |
-| `robot.enable_on_connect` | `true` | 操作连接时使能机械臂。 |
+| `robot.gripper_present` | `true` | `false` 暴露 `joint1.pos` 到 `joint7.pos`，并禁用 LiteGrip 操作。配置向导默认选 No（`false`）。 |
+| `robot.calibration_dir` | `null` | 每台设备独立的标定文件。`litearm setup` 写入 `/var/lib/litearm/calibration`。 |
+| `robot.enable_on_startup` | `false` | MQTT 启动前使能机械臂并保持当前姿态。`litearm setup --enable-motion` 会设为 `true`。 |
+| `robot.enable_on_connect` | `false` | 操作连接时使能机械臂。`litearm setup --enable-motion` 会设为 `true`。 |
+| `robot.gripper_enable_on_connect` | `false` | 操作连接时使能 LiteGrip。`gripper_present=true` 时必须与 `robot.enable_on_connect` 相同。 |
+| `robot.startup_payload_mass_kg` | `null` | 实测末端负载质量，单位 kg。安装夹爪并开启启动使能时必填。 |
+| `robot.startup_payload_com_m` | `null` | 法兰坐标系下的实测负载质心，`[x, y, z]`，单位米。 |
 | `robot.disable_on_disconnect` | `false` | 操作断开后保持机械臂使能。 |
-| `robot.zero_gravity_on_collection` | `true` | 采集期间进入拖拽示教模式。 |
+| `robot.zero_gravity_on_collection` | `false` | 采集期间进入拖拽示教模式。配置向导会写入 `true`。 |
 | `robot.cameras.wrist.index_or_path` | `auto` | `auto` 按 USB 身份解析；也接受 by-id 路径。 |
 | `robot.cameras.wrist.width` | `640` | 采集宽度。 |
 | `robot.cameras.wrist.height` | `480` | 采集高度。 |
@@ -99,7 +105,13 @@ sudo systemctl restart litearm-robot-client
 | `robot.gripper_channel` | `can0` | LiteGrip 使用的 SocketCAN 接口。`gripper_present=false` 时忽略。 |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID。 |
 
-安装夹爪时，必须提供实测的负载质量和质心。配置向导不测量这些值。只有在服务已停止且数值已知时，才用 `sudo litearm arm payload <kg> <x> <y> <z>` 写入。
+零重力拖拽模式（`robot.zero_gravity_on_collection=true`）下，可以在 `robot.enable_on_connect=true` 且 `teleop.passive_recording=false` 时把 `robot.gripper_enable_on_connect` 设为 `false`。客户端会以零力矩使能夹爪，可手动开合；不要通过禁用电机来让夹爪变松。
+
+安装夹爪时，必须提供实测的负载质量和质心。配置向导会在开启运动时询问这些值，但测量只能由操作人员完成。客户端启动时会在机械臂未使能的状态下应用配置值，并在使能前校验回读值。维护时可使用 `sudo litearm arm payload <kg> <x> <y> <z>` 应用相同的值。
+
+`robot.calibration_dir`、`dataset.root` 和 `inference.inference_log_path` 必须使用绝对路径。`litearm setup` 会写入 `/var/lib/litearm` 下的路径；手工编辑时使用相对路径，会相对服务目录解析，并可能在升级时被替换。
+
+`litearm doctor` 会按服务启动时相同的 schema 解码整个配置文件。未知字段、类型错误，或机械臂与夹爪使能开关不一致等组合错误，都会报告为 `configuration decode` 失败。
 
 ## 4. 数据字段
 
@@ -108,7 +120,7 @@ sudo systemctl restart litearm-robot-client
 | `dataset.root` | `/var/lib/litearm/datasets` | 数据集根目录。放在有足够空间的磁盘上。 |
 | `dataset.fps` | `30` | 录制帧率。 |
 | `dataset.video` | `true` | 编码视频。 |
-| `dataset.action_source` | `previous_state` | 用同一 episode 中上一帧成功记录的状态标注当前帧。 |
+| `dataset.action_source` | `current_action` | `current_action` 用本帧状态；`previous_state` 用上一帧状态；`next_state` 用下一帧成功记录的状态，`litearm setup` 写入该值。同一数据集只能使用一种规则；切换规则时新建数据集。 |
 | `dataset.push_to_hub` | `false` | 上传到 Hugging Face Hub。平台上传场景保持 false。 |
 
 ## 5. MQTT 字段
@@ -128,7 +140,7 @@ sudo systemctl restart litearm-robot-client
 | --- | --- | --- |
 | `inference.allow_remote_motion` | `false` | 本机运动许可。只有为 true 且会话已启动时才会下发远程动作。 |
 | `inference.task_instruction` | 空 | 发送给策略的任务文本。填写训练时使用的文本。 |
-| `inference.model_protocol` | `auto` | `auto`、`gr00t_http`、`http_json`、`openpi_websocket` 或 `disabled`。 |
+| `inference.model_protocol` | `auto` | `auto`、`http_json`、`pi05_http`、`openpi_websocket`、旧版 `gr00t_http` 或 `disabled`。 |
 | `inference.model_family` | `auto` | `auto`、`gr00t`、`pi0` 或 `generic`。 |
 | `inference.model_url_override` | 空 | 本地覆盖推理服务 URL。留空时使用操作下发的 URL。 |
 | `inference.gr00t_predict_path` | `/act_multi_steps` | 动作块端点。 |
@@ -144,8 +156,8 @@ sudo systemctl restart litearm-robot-client
 
 | 字段 | 说明 |
 | --- | --- |
-| `teleop.type` | `litearm_echo`，被动回显遥操作器。 |
-| `teleop.passive_recording` | `true` 只记录实测关节姿态，不发送电机目标。 |
+| `teleop.type` | `litearm_echo`，回显遥操作器。 |
+| `teleop.passive_recording` | `true` 只记录实测关节姿态，不发送电机目标。`robot.enable_on_connect=true` 时必须设为 `false`；`litearm_echo` 会拒绝该组合。 |
 | `video_streams.left_wrist_camera` | 平台上报给浏览器的公开 URL，使用 `https://<robot-host>:8443`。 |
 
 ## 8. 密钥
