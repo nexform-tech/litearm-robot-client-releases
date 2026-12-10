@@ -94,7 +94,7 @@ idle → unconfirmed → ready → recording → ready → ... → idle
 
 Notes:
 
-- Use a new `taskDir` for every dataset. Do not mix `current_action` records with older `previous_state` datasets.
+- Use a new `taskDir` for every dataset. Do not mix `current_action`, `previous_state`, and `next_state` records in one dataset.
 - Wait for the `Encoded N video(s)` log after stop recording before you disconnect, stop the service, or upload.
 - If the bridge turns stale or faults, the recorder discards the in-progress episode and returns to `idle`. Resolve the bridge state, disconnect, and reconnect.
 - A successful command response is not proof that the hardware is released.

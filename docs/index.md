@@ -8,7 +8,7 @@ This directory documents LiteArm Robot Client for field engineers and integrator
 
 - [Deployment guide](deployment.md): install the package, configure the device, and start the service.
 - [Data collection usage guide](data-collection.md): prepare, run, stop, and troubleshoot a collection session.
-- [Single-arm drag collection](single-arm-collection.md): run the legacy zero-gravity drag mode.
+- [Single-arm drag collection](single-arm-collection.md): configure and run the single-arm zero-gravity drag mode with a compliant gripper.
 - [Migration to 0.5.0 teleop collection](migration-0.4-to-0.5.md): upgrade a 0.4.x host and prepare the record mode before hardware.
 - [Configuration reference](configuration.md): every customer-facing configuration field.
 - [Operations](operations.md): CLI commands, systemd, logs, updates, rollback, and diagnostics.

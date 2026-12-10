@@ -21,9 +21,9 @@ sudo systemctl restart litearm-robot-client
 
 ## 2. Minimal configuration
 
-A gripperless robot with one wrist camera, the legacy drag mode, and remote
-inference. For the default isomorphic teleoperation collection mode, see the
-[full collection example](#full-collection-example) below.
+A gripperless robot with one wrist camera, the single-arm zero-gravity drag
+mode, and remote inference. For the default isomorphic teleoperation collection
+mode, see the [full collection example](#full-collection-example) below.
 
 ```json
 {
@@ -34,6 +34,8 @@ inference. For the default isomorphic teleoperation collection mode, see the
     "gripper_present": false,
     "calibration_dir": "/var/lib/litearm/calibration",
     "enable_on_startup": true,
+    "enable_on_connect": true,
+    "zero_gravity_on_collection": true,
     "cameras": {
       "wrist": {
         "type": "opencv",
@@ -48,7 +50,7 @@ inference. For the default isomorphic teleoperation collection mode, see the
     "root": "/var/lib/litearm/datasets",
     "fps": 30,
     "video": true,
-    "action_source": "previous_state"
+    "action_source": "next_state"
   },
   "mqtt": {
     "broker_host": "mqtt.example.com",
@@ -69,7 +71,7 @@ inference. For the default isomorphic teleoperation collection mode, see the
   },
   "teleop": {
     "type": "litearm_echo",
-    "passive_recording": true
+    "passive_recording": false
   },
   "video_streams": {
     "left_wrist_camera": "https://robot-host:8443"
@@ -92,7 +94,7 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 | `robot.calibration_dir` | `/var/lib/litearm/calibration` | Per-device calibration files. |
 | `robot.enable_on_startup` | `false` | Enable the arm and hold the current pose before MQTT starts. The setup wizard keeps it false until you run `litearm setup --enable-motion`. Must be `false` when `collection_robot` is configured; the upstream teleoperation owns the arm at runtime. |
 | `robot.enable_on_connect` | `false` | Enable the arm when an operation connects. The setup wizard keeps it false until `--enable-motion`. |
-| `robot.gripper_enable_on_connect` | `false` | Enable LiteGrip when an operation connects. Must equal `robot.enable_on_connect` when `gripper_present` is true. |
+| `robot.gripper_enable_on_connect` | `false` | Enable LiteGrip when an operation connects. Must equal `robot.enable_on_connect` when `gripper_present` is true, except in zero-gravity drag mode (`zero_gravity_on_collection=true`), where `false` keeps the gripper compliant and hand-movable. |
 | `robot.startup_payload_mass_kg` | `null` | Measured end-effector payload mass in kg. Required with a fitted gripper and startup enable. |
 | `robot.startup_payload_com_m` | `null` | Measured payload centre of mass in the flange frame, `[x, y, z]` in metres. |
 | `robot.disable_on_disconnect` | `false` | Keep the arm enabled after an operation disconnects. |
@@ -132,8 +134,8 @@ replaced during an upgrade.
 
 `litearm doctor` decodes the whole file with the same schema as the service
 startup. An unknown field, a wrong value type, or an invalid combination such
-as mismatched arm and gripper enable flags is reported as a `configuration
-decode` failure.
+as mismatched arm and gripper enable flags outside zero-gravity mode is
+reported as a `configuration decode` failure.
 
 ## 4. Dataset fields
 
@@ -143,7 +145,7 @@ decode` failure.
 | `dataset.fps` | `30` | Recording frame rate. |
 | `dataset.video` | `true` | Encode video. |
 | `dataset.vcodec` | `h264` | Video codec. The platform upload path rejects a dataset whose video feature is not `h264`. |
-| `dataset.action_source` | `current_action` | `current_action` records the same-frame action. `previous_state` records the preceding saved state; the setup wizard writes it for the legacy drag mode. A dataset must not mix the two rules; use a new `taskDir` when the rule changes. |
+| `dataset.action_source` | `current_action` | `current_action` records the same-frame action. `previous_state` records the preceding saved state; `next_state` records the following saved state and is the single-arm default. A dataset must not mix the rules; use a new `taskDir` when the rule changes. |
 | `dataset.push_to_hub` | `false` | Upload to the Hugging Face Hub. Leave false for platform uploads. |
 
 ## 5. MQTT fields
@@ -192,19 +194,19 @@ machine:
 
 - the default isomorphic teleoperation record mode, selected by
   `collection_robot` + `collection_teleop`;
-- the legacy single-arm drag mode, selected by `teleop`.
+- the single-arm zero-gravity drag mode, selected by `teleop`.
 
 The [data collection usage guide](data-collection.md) covers the default mode.
 The [single-arm drag collection guide](single-arm-collection.md) covers the
-legacy zero-gravity drag workflow.
+zero-gravity drag workflow and its two field failures.
 
 | Field | Default | Description |
 | --- | --- | --- |
 | `collection_robot.type` | none | `litearm_teleop_mirror`. Read-only follower mirror; owns `wrist` and `front`. |
 | `collection_teleop.type` | none | `litearm_teleop_action`. Read-only leader and gripper action source. |
 | `collection_robot`, `collection_teleop` | none | Set both sections together or neither. Both must carry identical record-source fields. See the [full collection example](#full-collection-example) and the record source field table below. |
-| `teleop.type` | none | `litearm_echo` for the legacy passive echo teleoperator. Omit `teleop` or set it to `null` in the teleoperation record mode. |
-| `teleop.passive_recording` | `false` | `true` records measured joint poses without sending motor targets. |
+| `teleop.type` | none | `litearm_echo` for the single-arm echo teleoperator. Omit `teleop` or set it to `null` in the teleoperation record mode. |
+| `teleop.passive_recording` | `false` | `true` records measured joint poses without sending motor targets. It is rejected together with `enable_on_connect=true`, so zero-gravity drag requires `false`. |
 | `video_streams` | empty | Map of platform pane name to public HTTPS WebRTC URL. Use one entry per camera. |
 | `video_streams.left_wrist_camera` | none | URL reported for the `wrist` camera, normally `https://<robot-host>:8443`. |
 | `video_streams.head_camera` | none | URL reported for the `front` camera, normally `https://<robot-host>:8444`. A legacy single `left_wrist_camera` entry seeds the host and port; the client assigns the next port to the second camera. |

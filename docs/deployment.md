@@ -156,8 +156,8 @@ For a gripperless arm, answer No to the gripper question. The client then expose
 
 ### Teleoperation record mode
 
-The wizard writes the legacy single-camera drag mode (`litearm_echo` with
-`dataset.action_source=previous_state`). The default collection mode records an
+The wizard writes the single-camera drag mode (`litearm_echo` with
+`dataset.action_source=next_state`). The default collection mode records an
 upstream isomorphic teleoperation process instead. It adds the
 `collection_robot` and `collection_teleop` sections and requires
 `dataset.action_source=current_action` and `robot.enable_on_startup=false`.
@@ -165,7 +165,7 @@ Follow the [configuration reference](configuration.md#full-collection-example)
 to add the sections and the [data collection usage guide](data-collection.md)
 to start the upstream teleoperation. **Do not** rerun `litearm setup` after
 applying that configuration; the wizard rewrites the drag-mode defaults.
-For the legacy single-arm drag mode, see the
+For the single-arm zero-gravity drag mode, see the
 [single-arm drag collection guide](single-arm-collection.md).
 
 ### Arm maintenance

@@ -49,6 +49,17 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | Upload fails with `Dataset validation failed` | The dataset has no episode data, no `meta/info.json`, or zero frames | Record at least one complete episode, wait for the `Encoded` log, then send `teleop.disconnect` and retry the upload. |
 | `inference.prepare` returns 400 | The teleoperation bridge is still listening on 17449 | Stop the upstream teleoperation first. Collection and inference cannot run together. |
 
+### Single-arm zero gravity
+
+| Symptom | Cause | Action |
+| --- | --- | --- |
+| Connect fails with `passive_recording requires robot.enable_on_connect=false` | `teleop.passive_recording` is `true` with `enable_on_connect=true` | Set `passive_recording=false` and restart the service. |
+| Connect succeeds but the arm holds instead of floating | `zero_gravity_on_collection` or `enable_on_connect` is false, or the service was not restarted after the edit | Set both to `true`, restart, and confirm `zero-gravity drag-teach active` in the log. |
+| The gripper feels stiff and cannot be opened by hand | `gripper_enable_on_connect=true` runs the position servo; a disabled motor is not free either | In zero-gravity mode set `gripper_enable_on_connect=false` and confirm `LiteGrip free mode active` in the log. |
+| The gripper is still stiff in free mode | LiteGrip fault or over-temperature, or geartrain friction | Check `litearm logs` for a LiteGrip fault; if none appears, the remaining resistance is mechanical. |
+
+See the [single-arm drag collection guide](single-arm-collection.md) for the full configuration and startup order.
+
 ### Latched bridge reasons
 
 The reference bridge preserves the first interruption after it has published a usable pair. The client sees `valid=false` with a reason, and `teleop.connect` waits `first_frame_timeout_s` (10 s by default) before returning 400.

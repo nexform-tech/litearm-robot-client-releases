@@ -49,6 +49,17 @@
 | 上传失败并提示 `Dataset validation failed` | 数据集没有 episode 数据、缺少 `meta/info.json`，或帧数为零 | 至少完整录制一条 episode，等待 `Encoded` 日志，再发送 `teleop.disconnect` 后重试上传。 |
 | `inference.prepare` 返回 400 | 遥操桥仍在 17449 监听 | 先停止上游遥操。采集和推理不能同时运行。 |
 
+### 单臂零重力
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 连接时报 `passive_recording requires robot.enable_on_connect=false` | `teleop.passive_recording=true` 与 `enable_on_connect=true` 同时存在 | 把 `passive_recording` 改为 `false` 并重启服务。 |
+| 连接成功，但机械臂保持姿态不浮起 | `zero_gravity_on_collection` 或 `enable_on_connect` 为 `false`，或修改后没有重启服务 | 两项都设为 `true`，重启服务，并确认日志出现 `zero-gravity drag-teach active`。 |
+| 夹爪很硬，用手开不动 | `gripper_enable_on_connect=true` 在运行位置伺服；禁用电机也不能自由拖动 | 零重力模式下设为 `false`，并确认日志出现 `LiteGrip free mode active`。 |
+| 自由模式下夹爪仍然很硬 | LiteGrip 故障、过温，或减速箱机械阻力 | 检查 `litearm logs` 是否报 LiteGrip 故障；没有故障时剩余阻力来自机械结构。 |
+
+完整配置和启动顺序见[单臂拖拽采集使用指南](single-arm-collection.zh-CN.md)。
+
 ### 桥锁存原因
 
 参考桥在发布过一组有效配对后，会保留第一次中断原因。客户端会看到 `valid=false` 和具体 reason；`teleop.connect` 会等待 `first_frame_timeout_s`（默认 10 秒）后返回 400。

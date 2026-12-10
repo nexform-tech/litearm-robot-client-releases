@@ -94,7 +94,7 @@ idle → unconfirmed → ready → recording → ready → ... → idle
 
 注意：
 
-- 每个数据集使用新的 `taskDir`。不要把 `current_action` 录制与旧的 `previous_state` 数据集混用。
+- 每个数据集使用新的 `taskDir`。不要在同一个数据集里混用 `current_action`、`previous_state` 和 `next_state`。
 - 停止录制后先等待 `Encoded N video(s)` 日志，再断开、停止服务或上传。
 - 桥断流或 fault 时，recorder 会丢弃进行中的 episode 并回到 `idle`。处理桥状态后断开并重新连接。
 - 命令返回成功不代表硬件已释放。

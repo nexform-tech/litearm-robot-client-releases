@@ -153,13 +153,13 @@ sudo litearm setup --enable-motion \
 
 ### 遥操录制模式
 
-配置向导写入的是旧版单相机拖拽模式（`litearm_echo` 加
-`dataset.action_source=previous_state`）。默认采集模式改为录制上游同构遥操过程，需要添加
+配置向导写入的是单相机拖拽模式（`litearm_echo` 加
+`dataset.action_source=next_state`）。默认采集模式改为录制上游同构遥操过程，需要添加
 `collection_robot` 和 `collection_teleop` 两段，并要求
 `dataset.action_source=current_action`、`robot.enable_on_startup=false`。按
 [配置参考](configuration.zh-CN.md#完整采集配置示例)添加配置，再按
 [数据采集使用指南](data-collection.zh-CN.md)启动上游遥操。应用该配置后**不要**重新运行
-`litearm setup`，向导会重写拖拽模式默认值。旧版单臂拖拽模式见[单臂拖拽采集使用指南](single-arm-collection.zh-CN.md)。
+`litearm setup`，向导会重写拖拽模式默认值。单臂零重力拖拽模式见[单臂拖拽采集使用指南](single-arm-collection.zh-CN.md)。
 
 ### 机械臂维护
 

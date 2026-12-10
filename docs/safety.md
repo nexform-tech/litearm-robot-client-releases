@@ -20,12 +20,15 @@ Check all of the following:
 - The payload mass and centre of mass match the fitted end effector. A fitted gripper requires measured values.
 - The host, USB cable, and power supply are stable. Losing USB while the arm is enabled trips the firmware watchdog.
 - The arm is free of emergency and fault latches. Do not clear a latch without identifying its cause.
+- In zero-gravity drag mode, the arm and a fitted gripper become back-drivable after connect. A compliant gripper is still powered with zero torque; keep the emergency stop reachable and support the arm.
 
 ## 3. Startup behavior
 
 With `robot.enable_on_startup=true`, the client enables the arm and requests a hold at the current pose before it connects to the platform. The arm becomes energized at this point even though no operation has started.
 
 If the arm is not at a safe pose, stop the service, move the arm to a safe pose while it is disabled, and start again.
+
+With `robot.zero_gravity_on_collection=true`, the platform connect enables the arm and enters firmware ZERO_G. When `robot.gripper_enable_on_connect=false`, a fitted gripper streams zero torque and can be moved by hand; it keeps its fault and over-temperature protection. Do not disable the motor to make the jaws freer.
 
 ## 4. Motion acceptance
 
