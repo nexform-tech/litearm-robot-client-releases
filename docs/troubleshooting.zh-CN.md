@@ -27,9 +27,10 @@
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `wrist` 相机无法解析 | 没有 `/dev/video*`，或相机被占用 | 执行 `ls -l /dev/video*`。关闭其他相机程序，重新插拔相机。 |
+| `wrist` 相机无法解析 | `auto` 没有找到可用的 V4L2 彩色节点，或相机被占用 | 执行 `ls -l /dev/video*`，确认没有其他程序占用相机，并运行 `sudo litearm doctor`。重新插拔相机并重启服务。 |
 | `front` 相机无法解析 | 双相机 selector 仍是 `auto` 或未配置 | 为每路相机设置显式且不同的 `index_or_path`。`auto` 只适用于单相机。 |
-| 重启后相机序号变化 | 序号不稳定 | 使用 `index_or_path: "auto"` 或 `/dev/v4l/by-id/...` 路径。双相机时每路各用一个 by-id 路径。 |
+| 重启后相机序号变化 | 序号不稳定 | 使用 `index_or_path: "auto"`，客户端会在操作连接时重新识别；或使用 `/dev/v4l/by-id/...` 路径。双相机时每路各用一个 by-id 路径。 |
+| 相机能打开但每一帧都是黑屏或无法读取 | UVC 设备协商到了 OpenCV 无法出流的像素格式 | 把 `robot.camera_fourcc` 设为相机支持的格式，例如 `YUYV`，然后重启服务。保持 `null` 时由 `auto` 依次尝试 YUYV、MJPG 和驱动默认格式。 |
 | 视频窗格黑屏 | 防火墙、证书或网络 | 放行 TCP 8443 和 8444 入站，在浏览器中信任机器人证书，确认浏览器能访问机器人主机。 |
 | 平台没有视频流 | `video_streams` 为空，或相机名称不一致 | 确认窗格条目后重启服务。遥操录制模式的默认窗格是 `left_wrist_camera`（8443）和 `head_camera`（8444）。 |
 | 第二个视频窗格不出现 | `video_streams` 只有第一条 URL，或窗格名不一致 | 添加两条 URL，或让客户端从旧的单条配置推导第二个端口。用 `video_stream.camera_slots` 覆盖窗格名。 |
@@ -45,7 +46,21 @@
 | 录制中 episode 被丢弃 | 桥帧过期、从臂 fault、watchdog 或夹爪无效 | recorder 会中止且不保存半截 episode。处理桥状态，发送 `teleop.disconnect`，再重新连接。 |
 | `teleop.stop_recording` 超时 | 视频编码队列满，或回退到 PyAV 编码 | 检查 `ffmpeg`、视频目录权限和磁盘空间。断开或上传前等待 `Encoded` 日志。 |
 | `teleop.upload` 返回 409 | 采集会话仍然存在 | 发送 `teleop.disconnect`，等待 `idle` 后再上传。 |
+| 上传失败并提示 `Dataset validation failed` | 数据集没有 episode 数据、缺少 `meta/info.json`，或帧数为零 | 至少完整录制一条 episode，等待 `Encoded` 日志，再发送 `teleop.disconnect` 后重试上传。 |
 | `inference.prepare` 返回 400 | 遥操桥仍在 17449 监听 | 先停止上游遥操。采集和推理不能同时运行。 |
+
+### 桥锁存原因
+
+参考桥在发布过一组有效配对后，会保留第一次中断原因。客户端会看到 `valid=false` 和具体 reason；`teleop.connect` 会等待 `first_frame_timeout_s`（默认 10 秒）后返回 400。
+
+| 桥 reason | 操作 |
+| --- | --- |
+| `teleop_stopped` | 停止上游从臂 GUI，重启桥和上游遥操，重新启动遥操并确认稳定跟随。不要在已锁存的桥上只点一次“启动遥操”。 |
+| `follower_disconnect_requested` | 重新连接并使能从臂后重启桥。 |
+| `emergency_stop_requested` | 解除急停，按上游流程复位机械臂，然后重启桥。 |
+| `arm_settings_changed` | 按上游流程退出 GUI，按新的角色、地址、端口或 `arm_id` 重启桥。 |
+
+桥重新发布有效 `record_info` 和 `record_status` 配对后，平台可以重试 `teleop.connect`。
 
 ## 5. MQTT 与平台
 

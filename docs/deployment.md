@@ -9,8 +9,8 @@ This guide takes a LiteArm robot host from a fresh Ubuntu installation to a runn
 You need:
 
 - A LiteArm arm with the firmware supported by the release. Check `litearm version` and the release notes.
-- One USB camera for the wrist view. The default selector is `auto`, which resolves the camera by USB identity.
-- A second `front` camera and the upstream `litearm-teleop-isomorphic` process when you use the default collection mode. See the [data collection guide](data-collection.md).
+- One USB camera for the wrist view. The default selector is `auto`, which probes the V4L2 nodes when an operation connects and selects a usable color camera.
+- A second `front` camera and the upstream `litearm-teleop-isomorphic` process when you use the default collection mode. See the [data collection usage guide](data-collection.md).
 - A LiteGrip gripper only when the robot has one. A gripperless arm uses seven joint fields.
 - A physical emergency stop within reach during every powered test.
 - An Ubuntu 22.04, 24.04, or 26.04 x86_64 host with `sudo`.
@@ -45,10 +45,12 @@ Connect the arm and camera. Confirm the devices exist:
 
 ```bash
 ls -l /dev/ttyACM0
-ls -l /dev/video0
+ls -l /dev/video*
 ```
 
-The arm normally appears as `/dev/ttyACM0`. The camera path is resolved by USB identity, so it can move between `/dev/video0` and `/dev/video2` without changing the configuration.
+The arm normally appears as `/dev/ttyACM0`. With `index_or_path: "auto"`, the client probes the first capture node of each V4L2 interface when an operation connects, skips metadata, depth, and IR nodes, and selects a color camera that delivers 640×480. The node can move between `/dev/video0` and `/dev/video2` without changing the configuration. A by-id path is also accepted when the camera must be pinned to one device.
+
+Connect the camera directly to a USB 3 port. USB 2.0 can stream 640×480 at 30 fps, but with little headroom.
 
 **Do not** run the client while the arm is in an emergency-stop or fault state. Release the physical emergency stop before starting the service.
 
@@ -110,7 +112,7 @@ The wizard asks for:
 | MQTT host and port | Use the values from the device registration page. The current release uses port 1883. |
 | MQTT username and password | Entered without echo and written to `/etc/litearm/config.local.json` with mode 0600. |
 | Gripper present | Select No for a seven-joint arm. Select Yes only when a LiteGrip is fitted. |
-| Camera | `auto` is recommended. A by-id path is also accepted. |
+| Camera | `auto` is recommended; the client probes the V4L2 nodes when an operation connects. A by-id path is also accepted. |
 | Dataset root | Defaults to `/var/lib/litearm/datasets`. |
 | Calibration directory | Defaults to `/var/lib/litearm/calibration`. |
 | Task instruction | The text used to train the remote-inference policy. Optional at setup. |
@@ -159,9 +161,12 @@ The wizard writes the legacy single-camera drag mode (`litearm_echo` with
 upstream isomorphic teleoperation process instead. It adds the
 `collection_robot` and `collection_teleop` sections and requires
 `dataset.action_source=current_action` and `robot.enable_on_startup=false`.
-Follow the [data collection guide](data-collection.md) to add the sections and
-start the upstream teleoperation. **Do not** rerun `litearm setup` after
+Follow the [configuration reference](configuration.md#full-collection-example)
+to add the sections and the [data collection usage guide](data-collection.md)
+to start the upstream teleoperation. **Do not** rerun `litearm setup` after
 applying that configuration; the wizard rewrites the drag-mode defaults.
+For the legacy single-arm drag mode, see the
+[single-arm drag collection guide](single-arm-collection.md).
 
 ### Arm maintenance
 

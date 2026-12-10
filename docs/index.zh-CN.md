@@ -7,7 +7,9 @@
 ## 从这里开始
 
 - [部署指南](deployment.zh-CN.md)：安装安装包、配置设备并启动服务。
-- [数据采集](data-collection.zh-CN.md)：配置并执行同构遥操录制。
+- [数据采集使用指南](data-collection.zh-CN.md)：准备、执行、停止和排查采集会话。
+- [单臂拖拽采集](single-arm-collection.zh-CN.md)：执行旧版零重力拖拽采集模式。
+- [迁移到 0.5.0 同构遥操数采](migration-0.4-to-0.5.zh-CN.md)：升级 0.4.x 主机，并在接入真机前准备录制模式。
 - [配置参考](configuration.zh-CN.md)：所有客户可见的配置字段。
 - [运维手册](operations.zh-CN.md)：CLI 命令、systemd、日志、升级、回滚和诊断。
 

@@ -39,6 +39,30 @@ sudo litearm doctor
 sudo systemctl enable --now litearm-robot-client
 ```
 
+### Quick start without prompts
+
+[`scripts/quickstart.sh`](scripts/quickstart.sh) (download it from this
+repository) starts an installed client without the interactive setup wizard.
+With an existing configuration it only runs `litearm doctor` and starts the
+service:
+
+```bash
+sudo ./scripts/quickstart.sh
+```
+
+To provision a new machine, copy
+[`scripts/quickstart.env.example`](scripts/quickstart.env.example) to a private
+file, fill in the values from the device registration page, and run:
+
+```bash
+chmod 600 /root/litearm-quickstart.env
+sudo ./scripts/quickstart.sh --env-file /root/litearm-quickstart.env
+```
+
+The script reads the password from stdin, writes the configuration with mode
+0600, and leaves motion gates off unless you pass `--enable-motion` after the
+safety check. It never prompts.
+
 Read the [deployment guide](docs/deployment.md) before connecting hardware.
 
 ## Data collection
@@ -48,13 +72,14 @@ process. The upstream process owns both arms, the grippers, and the servo
 loops; the client records the follower state, the leader target, and `wrist`
 and `front` camera streams without opening the follower serial port or a
 gripper CAN bus. Configure the mode and run a session with the
-[data collection guide](docs/data-collection.md).
+[data collection usage guide](docs/data-collection.md).
 
 ## Documentation
 
 - [Documentation index](docs/index.md)
 - [Deployment guide](docs/deployment.md)
-- [Data collection guide](docs/data-collection.md)
+- [Data collection usage guide](docs/data-collection.md)
+- [Single-arm drag collection](docs/single-arm-collection.md)
 - [Configuration reference](docs/configuration.md)
 - [Operations](docs/operations.md)
 - [Troubleshooting](docs/troubleshooting.md)

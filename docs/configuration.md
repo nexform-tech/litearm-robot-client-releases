@@ -23,7 +23,7 @@ sudo systemctl restart litearm-robot-client
 
 A gripperless robot with one wrist camera, the legacy drag mode, and remote
 inference. For the default isomorphic teleoperation collection mode, see the
-[data collection guide](data-collection.md).
+[full collection example](#full-collection-example) below.
 
 ```json
 {
@@ -98,7 +98,7 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 | `robot.disable_on_disconnect` | `false` | Keep the arm enabled after an operation disconnects. |
 | `robot.zero_gravity_on_collection` | `false` | Enter drag-teach mode during collection. The setup wizard writes `true`; leave it `false` in the teleoperation record mode. |
 | `robot.cameras` | required | One camera named `wrist`, or exactly `wrist` and `front`. A dual-camera robot requires an explicit selector for each camera; `auto` and `camera_match` are single-camera only. |
-| `robot.cameras.wrist.index_or_path` | `auto` | `auto` resolves by USB identity; a by-id path is also accepted. |
+| `robot.cameras.wrist.index_or_path` | `auto` | `auto` probes the V4L2 nodes when an operation connects and selects a color camera that delivers 640×480; a by-id path or index is also accepted. `auto` is single-camera only. |
 | `robot.cameras.wrist.width` | `640` | Capture width. |
 | `robot.cameras.wrist.height` | `480` | Capture height. |
 | `robot.cameras.wrist.fps` | `30` | Capture frame rate. |
@@ -106,10 +106,17 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 | `robot.cameras.front.width` | `640` | Capture width. |
 | `robot.cameras.front.height` | `480` | Capture height. |
 | `robot.cameras.front.fps` | `30` | Capture frame rate. |
+| `robot.camera_fourcc` | `null` | Optional forced V4L2 pixel format for `opencv` cameras, for example `YUYV`. When `null`, an `auto` camera tries YUYV, MJPG, then the driver default. |
 | `robot.gripper_channel` | `can0` | SocketCAN interface for LiteGrip. Ignored when `gripper_present` is false. |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID. |
 | `robot.gripper_calibration_path` | `null` | Measured LiteGrip calibration file. Configure exactly one of this field and `robot.gripper_mount` when a gripper is present. |
 | `robot.gripper_mount` | `null` | `normal` or `reverse` nominal template. A development shortcut; use a measured calibration in production. |
+
+The `auto` selector probes the first capture node of each V4L2 interface when
+an operation connects. It skips metadata, depth, and IR nodes, tries YUYV, MJPG,
+then the driver default unless `robot.camera_fourcc` is set, and logs the
+selected device, format, and frame size. The probe runs in a killable
+subprocess, so one unresponsive node does not block the client.
 
 In the teleoperation record mode, both cameras must use 640×480 at 30 fps.
 A fitted gripper requires measured payload mass and centre of mass. The setup
@@ -187,11 +194,15 @@ machine:
   `collection_robot` + `collection_teleop`;
 - the legacy single-arm drag mode, selected by `teleop`.
 
+The [data collection usage guide](data-collection.md) covers the default mode.
+The [single-arm drag collection guide](single-arm-collection.md) covers the
+legacy zero-gravity drag workflow.
+
 | Field | Default | Description |
 | --- | --- | --- |
 | `collection_robot.type` | none | `litearm_teleop_mirror`. Read-only follower mirror; owns `wrist` and `front`. |
 | `collection_teleop.type` | none | `litearm_teleop_action`. Read-only leader and gripper action source. |
-| `collection_robot`, `collection_teleop` | none | Set both sections together or neither. Both must carry identical record-source fields. See the [data collection guide](data-collection.md#3-configure-the-client) for the full example and field table. |
+| `collection_robot`, `collection_teleop` | none | Set both sections together or neither. Both must carry identical record-source fields. See the [full collection example](#full-collection-example) and the record source field table below. |
 | `teleop.type` | none | `litearm_echo` for the legacy passive echo teleoperator. Omit `teleop` or set it to `null` in the teleoperation record mode. |
 | `teleop.passive_recording` | `false` | `true` records measured joint poses without sending motor targets. |
 | `video_streams` | empty | Map of platform pane name to public HTTPS WebRTC URL. Use one entry per camera. |
@@ -207,6 +218,150 @@ only after the platform connects the session. The client never opens a camera
 before collection starts. The legacy drag mode has one collection camera and
 reports only `left_wrist_camera`; the `head_camera` entry applies when a
 `front` camera exists.
+
+### Full collection example
+
+The following configuration combines the direct `robot` section, the
+collection source, the dataset, video, inference, and MQTT. Replace the device
+paths, host names, and credentials with the values for your deployment:
+
+```json
+{
+  "robot": {
+    "type": "litearm_grip_camera",
+    "id": "armA",
+    "port": "/dev/serial/by-id/usb-LiteArm_FOLLOWER-if00",
+    "enable_on_startup": false,
+    "enable_on_connect": false,
+    "zero_gravity_on_collection": false,
+    "gripper_present": true,
+    "gripper_channel": "can0",
+    "gripper_can_id": 8,
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json",
+    "cameras": {
+      "wrist": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-WRIST_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      },
+      "front": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-FRONT_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      }
+    }
+  },
+  "collection_robot": {
+    "type": "litearm_teleop_mirror",
+    "id": "armA-teleop-record",
+    "reference_root": "/opt/litearm/reference/lerobot_robot_litearm",
+    "reference_commit": "316355cc17ad9a7dc6084a6ce4fff18989d26866",
+    "record_host": "127.0.0.1",
+    "record_port": 17449,
+    "arm_id": "armA",
+    "session_id": "litearm-teleop-record",
+    "record_protocol": "gui_bridge",
+    "require_gripper": true,
+    "assume_same_clock": true,
+    "gripper_channel": "can0",
+    "gripper_can_id": 8,
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json",
+    "cameras": {
+      "wrist": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-WRIST_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      },
+      "front": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-FRONT_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      }
+    }
+  },
+  "collection_teleop": {
+    "type": "litearm_teleop_action",
+    "id": "armA-teleop-action",
+    "reference_root": "/opt/litearm/reference/lerobot_robot_litearm",
+    "reference_commit": "316355cc17ad9a7dc6084a6ce4fff18989d26866",
+    "record_host": "127.0.0.1",
+    "record_port": 17449,
+    "arm_id": "armA",
+    "session_id": "litearm-teleop-record",
+    "record_protocol": "gui_bridge",
+    "require_gripper": true,
+    "assume_same_clock": true
+  },
+  "dataset": {
+    "action_source": "current_action",
+    "root": "/var/lib/litearm/datasets",
+    "fps": 30,
+    "video": true,
+    "vcodec": "h264",
+    "push_to_hub": false
+  },
+  "video_streams": {
+    "left_wrist_camera": "https://robot-host:8443",
+    "head_camera": "https://robot-host:8444"
+  },
+  "inference": {
+    "allow_remote_motion": false,
+    "model_protocol": "auto"
+  },
+  "mqtt": {
+    "broker_host": "mqtt.example.com",
+    "broker_port": 1883,
+    "robot_id": "armA",
+    "username": "device-username",
+    "password": "******"
+  }
+}
+```
+
+The configuration must satisfy all of the following:
+
+- `collection_robot` and `collection_teleop` are set together.
+- Both sections carry identical record-source fields. The reference layer
+  rejects a mismatch instead of pairing one stream's observation with another
+  stream's action.
+- `dataset.action_source` is `current_action`. A dataset created with
+  `previous_state` must use a different `taskDir`.
+- `robot.enable_on_startup` is `false`; the upstream teleoperation owns the
+  follower at runtime.
+- Both cameras use explicit, distinct selectors. `auto` cannot choose between
+  two cameras.
+- For the 8-D contract, `require_gripper` is `true` and exactly one gripper
+  calibration source is configured.
+
+### Record source fields
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `reference_root` | required | Pinned `lerobot_robot_litearm` checkout. |
+| `reference_commit` | `316355c...` | Full commit checked before import. |
+| `record_host`, `record_port` | `127.0.0.1`, `17449` | Bridge listener. |
+| `arm_id` | `armA` | Bridge topic segment; must match both upstream ends. |
+| `session_id` | `litearm-teleop-record` | Shared source registry key. |
+| `topic_prefix` | `litearm/record_bridge/v1` | Fixed by the JSON protocol. |
+| `record_protocol` | `gui_bridge` | Fixed by the pinned teleoperation revision. |
+| `require_gripper` | `true` | 8-D contract. |
+| `max_*_age_ms` | `100` | Local receipt-age limits. |
+| `stale_s` | `0.3` | Whole-frame age limit. |
+| `first_frame_timeout_s` | `10` | `teleop.connect` readiness timeout. |
+
+The mirror also needs the gripper channel, CAN ID, and calibration. It loads
+the calibration through `litegrip` without opening the CAN bus. For
+production, use a measured `gripper_calibration_path`. `gripper_mount=normal`
+is a nominal development shortcut; the upstream GUI and the client must use
+the same physical calibration, or the millimetre column is scaled incorrectly.
 
 ## 8. Secrets
 

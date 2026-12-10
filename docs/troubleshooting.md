@@ -27,9 +27,10 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 
 | Symptom | Cause | Action |
 | --- | --- | --- |
-| `wrist` camera cannot be resolved | No `/dev/video*`, or the camera is busy | Run `ls -l /dev/video*`. Close other camera applications. Replug the camera. |
+| `wrist` camera cannot be resolved | `auto` found no usable V4L2 color node, or the camera is busy | Run `ls -l /dev/video*`, confirm that no other program holds the camera, and run `sudo litearm doctor`. Replug the camera and restart the service. |
 | `front` camera cannot be resolved | The dual-camera selector is `auto` or not set | Set an explicit, distinct `index_or_path` for each camera. `auto` is single-camera only. |
-| Camera index changes after reboot | The index is not stable | Use `index_or_path: "auto"` or a `/dev/v4l/by-id/...` path. For two cameras, use one by-id path per camera. |
+| Camera index changes after reboot | The index is not stable | Use `index_or_path: "auto"` so the client re-detects the camera when an operation connects, or use a `/dev/v4l/by-id/...` path. For two cameras, use one by-id path per camera. |
+| Camera opens but every frame is black or unreadable | The UVC device negotiated a pixel format OpenCV cannot stream | Set `robot.camera_fourcc` to a format the camera supports, for example `YUYV`, and restart the service. Leave it `null` to let `auto` try YUYV, MJPG, then the driver default. |
 | Video pane is black | Firewall, certificate, or network | Allow inbound TCP 8443 and 8444, trust the robot certificate in the browser, and confirm the browser can reach the robot host. |
 | Video stream is missing from the platform | `video_streams` is empty or the camera name differs | Confirm the pane entries and restart the service. In the teleoperation record mode, the default panes are `left_wrist_camera` (8443) and `head_camera` (8444). |
 | Second video pane never appears | The first URL is the only `video_streams` entry, or the pane name differs | Add both URLs, or let the client derive the second port from a single legacy entry. Override the pane name with `video_stream.camera_slots`. |
@@ -45,7 +46,21 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | The episode is discarded during recording | Bridge stale, follower fault, watchdog, or invalid gripper | The recorder aborts and saves no partial episode. Resolve the bridge state, send `teleop.disconnect`, then reconnect. |
 | `teleop.stop_recording` times out | The video encoding queue was full or encoding fell back to PyAV | Check `ffmpeg`, the video directory permissions, and free disk space. Wait for the `Encoded` log before disconnect or upload. |
 | `teleop.upload` returns 409 | A collection session is still active | Send `teleop.disconnect`, wait for `idle`, then upload. |
+| Upload fails with `Dataset validation failed` | The dataset has no episode data, no `meta/info.json`, or zero frames | Record at least one complete episode, wait for the `Encoded` log, then send `teleop.disconnect` and retry the upload. |
 | `inference.prepare` returns 400 | The teleoperation bridge is still listening on 17449 | Stop the upstream teleoperation first. Collection and inference cannot run together. |
+
+### Latched bridge reasons
+
+The reference bridge preserves the first interruption after it has published a usable pair. The client sees `valid=false` with a reason, and `teleop.connect` waits `first_frame_timeout_s` (10 s by default) before returning 400.
+
+| Bridge reason | Operator action |
+| --- | --- |
+| `teleop_stopped` | Stop the follower GUI, restart the bridge and the upstream teleoperation, start teleoperation, and confirm stable following. Do not only click "start teleoperation" again on the latched bridge. |
+| `follower_disconnect_requested` | Reconnect and enable the follower, then restart the bridge. |
+| `emergency_stop_requested` | Resolve the emergency stop, reset the arm through the upstream workflow, then restart the bridge. |
+| `arm_settings_changed` | Exit the upstream workflow and restart the bridge with the new role, address, port, or `arm_id`. |
+
+After the bridge publishes a new valid `record_info` and `record_status` pair, the platform can retry `teleop.connect`.
 
 ## 5. MQTT and platform
 

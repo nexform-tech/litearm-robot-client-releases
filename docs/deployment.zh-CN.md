@@ -9,8 +9,8 @@
 需要准备：
 
 - 一台 LiteArm 机械臂，固件版本在本次 Release 支持范围内。用 `litearm version` 和 Release Notes 核对。
-- 一个 USB 腕部相机。默认选择器是 `auto`，按 USB 身份解析相机。
-- 使用默认采集模式时，还需要一路 `front` 相机和上游 `litearm-teleop-isomorphic` 进程。参见[数据采集指南](data-collection.zh-CN.md)。
+- 一个 USB 腕部相机。默认选择器是 `auto`，操作连接时探测 V4L2 节点并选择可用的彩色相机。
+- 使用默认采集模式时，还需要一路 `front` 相机和上游 `litearm-teleop-isomorphic` 进程。参见[数据采集使用指南](data-collection.zh-CN.md)。
 - LiteGrip 夹爪仅在机器人确实安装时使用。无夹爪机械臂使用七个关节字段。
 - 每次上电测试时，物理急停必须在可触及范围内。
 - 一台 Ubuntu 22.04、24.04 或 26.04 x86_64 主机，并具备 `sudo`。
@@ -45,10 +45,12 @@ sudo apt-get install -y can-utils
 
 ```bash
 ls -l /dev/ttyACM0
-ls -l /dev/video0
+ls -l /dev/video*
 ```
 
-机械臂通常是 `/dev/ttyACM0`。相机路径按 USB 身份解析，即使设备在 `/dev/video0` 和 `/dev/video2` 之间变化，也不需要修改配置。
+机械臂通常是 `/dev/ttyACM0`。把 `index_or_path` 设为 `"auto"` 时，客户端会在操作连接时探测每个 V4L2 接口的第一个采集节点，跳过 metadata、depth 和 IR 节点，选择能输出 640×480 的彩色相机。节点在 `/dev/video0` 和 `/dev/video2` 之间变化时不需要修改配置；需要固定到某一台设备时也可以使用 by-id 路径。
+
+相机应直连 USB 3 端口。USB 2.0 也能输出 640×480、30 fps，但余量较小。
 
 **不要**在机械臂处于急停或故障状态时启动客户端。启动服务前先释放物理急停。
 
@@ -110,7 +112,7 @@ sudo litearm setup
 | MQTT 主机和端口 | 使用设备注册页提供的值。当前版本使用 1883 端口。 |
 | MQTT 用户名和密码 | 密码不回显，写入 `/etc/litearm/config.local.json`，权限 0600。 |
 | 是否安装夹爪 | 七关节机械臂选 No。只有确实安装 LiteGrip 时才选 Yes。 |
-| 相机 | 推荐 `auto`，也接受 by-id 路径。 |
+| 相机 | 推荐 `auto`，操作连接时探测 V4L2 节点；也接受 by-id 路径。 |
 | 数据集根目录 | 默认 `/var/lib/litearm/datasets`。 |
 | 标定目录 | 默认 `/var/lib/litearm/calibration`。 |
 | 任务指令 | 训练远程推理策略时使用的文本。可在配置时留空。 |
@@ -155,8 +157,9 @@ sudo litearm setup --enable-motion \
 `dataset.action_source=previous_state`）。默认采集模式改为录制上游同构遥操过程，需要添加
 `collection_robot` 和 `collection_teleop` 两段，并要求
 `dataset.action_source=current_action`、`robot.enable_on_startup=false`。按
-[数据采集指南](data-collection.zh-CN.md)添加配置并启动上游遥操。应用该配置后**不要**重新运行
-`litearm setup`，向导会重写拖拽模式默认值。
+[配置参考](configuration.zh-CN.md#完整采集配置示例)添加配置，再按
+[数据采集使用指南](data-collection.zh-CN.md)启动上游遥操。应用该配置后**不要**重新运行
+`litearm setup`，向导会重写拖拽模式默认值。旧版单臂拖拽模式见[单臂拖拽采集使用指南](single-arm-collection.zh-CN.md)。
 
 ### 机械臂维护
 

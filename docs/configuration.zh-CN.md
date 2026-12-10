@@ -21,7 +21,7 @@ sudo systemctl restart litearm-robot-client
 
 ## 2. 最小配置
 
-无夹爪、单个腕部相机、使用旧版拖拽模式并启用远程推理的配置。默认的同构遥操录制模式见[数据采集指南](data-collection.zh-CN.md)。
+无夹爪、单个腕部相机、使用旧版拖拽模式并启用远程推理的配置。默认的同构遥操录制模式见下方的[完整采集配置示例](#完整采集配置示例)。
 
 ```json
 {
@@ -96,7 +96,7 @@ sudo systemctl restart litearm-robot-client
 | `robot.disable_on_disconnect` | `false` | 操作断开后保持机械臂使能。 |
 | `robot.zero_gravity_on_collection` | `false` | 采集期间进入拖拽示教模式。配置向导会写入 `true`；遥操录制模式下保持 `false`。 |
 | `robot.cameras` | 必填 | 一路名为 `wrist` 的相机，或恰好 `wrist` 和 `front` 两路。双相机机器人必须为每路配置显式 selector；`auto` 和 `camera_match` 只适用于单相机。 |
-| `robot.cameras.wrist.index_or_path` | `auto` | `auto` 按 USB 身份解析；也接受 by-id 路径。 |
+| `robot.cameras.wrist.index_or_path` | `auto` | `auto` 操作连接时探测 V4L2 节点，选择能输出 640×480 的彩色相机；也接受 by-id 路径或序号。`auto` 只适用于单相机。 |
 | `robot.cameras.wrist.width` | `640` | 采集宽度。 |
 | `robot.cameras.wrist.height` | `480` | 采集高度。 |
 | `robot.cameras.wrist.fps` | `30` | 采集帧率。 |
@@ -104,10 +104,13 @@ sudo systemctl restart litearm-robot-client
 | `robot.cameras.front.width` | `640` | 采集宽度。 |
 | `robot.cameras.front.height` | `480` | 采集高度。 |
 | `robot.cameras.front.fps` | `30` | 采集帧率。 |
+| `robot.camera_fourcc` | `null` | 可选，强制 `opencv` 相机的 V4L2 像素格式，例如 `YUYV`。为 `null` 时，`auto` 相机依次尝试 YUYV、MJPG 和驱动默认格式。 |
 | `robot.gripper_channel` | `can0` | LiteGrip 使用的 SocketCAN 接口。`gripper_present=false` 时忽略。 |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID。 |
 | `robot.gripper_calibration_path` | `null` | 实测 LiteGrip 标定文件。安装夹爪时，该字段与 `robot.gripper_mount` 必须且只能配置一个。 |
 | `robot.gripper_mount` | `null` | `normal` 或 `reverse` 标称模板。仅作开发快捷方式；生产环境使用实测标定。 |
+
+`auto` 选择器会在操作连接时探测每个 V4L2 接口的第一个采集节点。它跳过 metadata、depth 和 IR 节点，在 `robot.camera_fourcc` 为空时依次尝试 YUYV、MJPG 和驱动默认格式，并记录选中的设备、格式和帧尺寸。探测在可 kill 的子进程中执行，单个无响应的节点不会卡住客户端。
 
 遥操录制模式下，两路相机都必须使用 640×480、30 fps。
 安装夹爪时，必须提供实测的负载质量和质心。运动使能时配置向导会询问这些值；只有操作员能测量。客户端在机械臂未使能时写入启动负载值，并在使能前回读校验。维护时可使用 `sudo litearm arm payload <kg> <x> <y> <z>` 写入相同数值。
@@ -167,11 +170,13 @@ HTTP MessagePack 传输发送 `observation.images.front`、`observation.images.w
 - 默认的同构遥操录制模式，由 `collection_robot` + `collection_teleop` 选择；
 - 旧版单臂拖拽模式，由 `teleop` 选择。
 
+默认模式见[数据采集使用指南](data-collection.zh-CN.md)；旧版零重力拖拽流程见[单臂拖拽采集使用指南](single-arm-collection.zh-CN.md)。
+
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `collection_robot.type` | 无 | `litearm_teleop_mirror`。只读从臂 mirror，持有 `wrist` 和 `front`。 |
 | `collection_teleop.type` | 无 | `litearm_teleop_action`。只读主臂和夹爪动作源。 |
-| `collection_robot`、`collection_teleop` | 无 | 两段必须同时设置或同时省略。两段的 record source 字段必须完全一致。完整示例和字段表见[数据采集指南](data-collection.zh-CN.md#3-配置客户端)。 |
+| `collection_robot`、`collection_teleop` | 无 | 两段必须同时设置或同时省略。两段的 record source 字段必须完全一致。完整示例和字段表见下方的[完整采集配置示例](#完整采集配置示例)和 [record source 字段](#record-source-字段)。 |
 | `teleop.type` | 无 | `litearm_echo`，旧版被动回显遥操作器。遥操录制模式下省略 `teleop` 或设为 `null`。 |
 | `teleop.passive_recording` | `false` | `true` 只记录实测关节姿态，不发送电机目标。 |
 | `video_streams` | 空 | 平台窗格名到公开 HTTPS WebRTC URL 的映射。每路相机一项。 |
@@ -183,6 +188,138 @@ HTTP MessagePack 传输发送 `observation.images.front`、`observation.images.w
 | `video_stream.camera_slots` | 空 | 本地相机名到平台窗格名的覆盖，例如 `{"front": "right_wrist_camera"}`。 |
 
 采集相机由 recorder 独占，因此只有平台连接会话后才有视频画面。客户端不会在采集开始前打开相机。旧版拖拽模式只有一路采集相机，只上报 `left_wrist_camera`；`head_camera` 条目在存在 `front` 相机时生效。
+
+### 完整采集配置示例
+
+下面的配置把直接 `robot` 段、采集源、数据集、视频、推理和 MQTT 组合在一起。请把设备路径、主机名和凭据替换为实际部署值：
+
+```json
+{
+  "robot": {
+    "type": "litearm_grip_camera",
+    "id": "armA",
+    "port": "/dev/serial/by-id/usb-LiteArm_FOLLOWER-if00",
+    "enable_on_startup": false,
+    "enable_on_connect": false,
+    "zero_gravity_on_collection": false,
+    "gripper_present": true,
+    "gripper_channel": "can0",
+    "gripper_can_id": 8,
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json",
+    "cameras": {
+      "wrist": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-WRIST_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      },
+      "front": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-FRONT_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      }
+    }
+  },
+  "collection_robot": {
+    "type": "litearm_teleop_mirror",
+    "id": "armA-teleop-record",
+    "reference_root": "/opt/litearm/reference/lerobot_robot_litearm",
+    "reference_commit": "316355cc17ad9a7dc6084a6ce4fff18989d26866",
+    "record_host": "127.0.0.1",
+    "record_port": 17449,
+    "arm_id": "armA",
+    "session_id": "litearm-teleop-record",
+    "record_protocol": "gui_bridge",
+    "require_gripper": true,
+    "assume_same_clock": true,
+    "gripper_channel": "can0",
+    "gripper_can_id": 8,
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json",
+    "cameras": {
+      "wrist": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-WRIST_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      },
+      "front": {
+        "type": "opencv",
+        "index_or_path": "/dev/v4l/by-id/usb-FRONT_CAMERA-video-index0",
+        "width": 640,
+        "height": 480,
+        "fps": 30
+      }
+    }
+  },
+  "collection_teleop": {
+    "type": "litearm_teleop_action",
+    "id": "armA-teleop-action",
+    "reference_root": "/opt/litearm/reference/lerobot_robot_litearm",
+    "reference_commit": "316355cc17ad9a7dc6084a6ce4fff18989d26866",
+    "record_host": "127.0.0.1",
+    "record_port": 17449,
+    "arm_id": "armA",
+    "session_id": "litearm-teleop-record",
+    "record_protocol": "gui_bridge",
+    "require_gripper": true,
+    "assume_same_clock": true
+  },
+  "dataset": {
+    "action_source": "current_action",
+    "root": "/var/lib/litearm/datasets",
+    "fps": 30,
+    "video": true,
+    "vcodec": "h264",
+    "push_to_hub": false
+  },
+  "video_streams": {
+    "left_wrist_camera": "https://robot-host:8443",
+    "head_camera": "https://robot-host:8444"
+  },
+  "inference": {
+    "allow_remote_motion": false,
+    "model_protocol": "auto"
+  },
+  "mqtt": {
+    "broker_host": "mqtt.example.com",
+    "broker_port": 1883,
+    "robot_id": "armA",
+    "username": "device-username",
+    "password": "******"
+  }
+}
+```
+
+配置必须同时满足：
+
+- `collection_robot` 和 `collection_teleop` 成对设置。
+- 两段的 record source 字段完全一致。参考层会拒绝不一致，避免把一条流的观测配到另一条流的 action。
+- `dataset.action_source` 为 `current_action`。使用 `previous_state` 创建过的数据集必须换一个 `taskDir`。
+- `robot.enable_on_startup` 为 `false`；运行时从臂由上游遥操占用。
+- 两路相机使用显式且互不相同的 selector。`auto` 无法在两路相机之间选择。
+- 8 维契约下 `require_gripper` 为 `true`，并且只配置一个夹爪标定来源。
+
+### Record source 字段
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `reference_root` | 必填 | 固定的 `lerobot_robot_litearm` 检出。 |
+| `reference_commit` | `316355c...` | 导入前校验的完整 commit。 |
+| `record_host`、`record_port` | `127.0.0.1`、`17449` | 桥监听地址。 |
+| `arm_id` | `armA` | 桥 topic 段，必须与上游两端一致。 |
+| `session_id` | `litearm-teleop-record` | 共享 source 的注册键。 |
+| `topic_prefix` | `litearm/record_bridge/v1` | JSON 协议固定值。 |
+| `record_protocol` | `gui_bridge` | 固定遥操版本决定。 |
+| `require_gripper` | `true` | 8 维契约。 |
+| `max_*_age_ms` | `100` | 本机接收时间年龄上限。 |
+| `stale_s` | `0.3` | 整帧年龄上限。 |
+| `first_frame_timeout_s` | `10` | `teleop.connect` 等待就绪上限。 |
+
+mirror 还需要夹爪通道、CAN ID 和标定。它通过 `litegrip` 加载标定，不会打开 CAN 总线。生产环境应使用实测的 `gripper_calibration_path`；`gripper_mount=normal` 只是开发用的标称模板。上游 GUI 和客户端必须使用同一份物理标定，否则毫米列的尺度会错。
 
 ## 8. 密钥
 
