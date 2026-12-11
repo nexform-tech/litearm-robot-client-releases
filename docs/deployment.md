@@ -49,6 +49,20 @@ ls -l /dev/video0
 
 The arm normally appears as `/dev/ttyACM0`. The camera path is resolved by USB identity, so it can move between `/dev/video0` and `/dev/video2` without changing the configuration.
 
+With a LiteGrip connected, confirm the SocketCAN interface before configuring the client:
+
+```bash
+ip -br link
+```
+
+The gripper normally appears as `can0`; some hosts enumerate it as `can1` or higher. Use the name shown here for `robot.gripper_channel`. The interface must be up. If it is down, bring it up with the configured bitrate:
+
+```bash
+sudo ip link set can1 up type can bitrate 1000000
+```
+
+The client does not bring up the interface or persist this setting; add the bring-up to your host's boot configuration.
+
 **Do not** run the client while the arm is in an emergency-stop or fault state. Release the physical emergency stop before starting the service.
 
 ## 3. Download and verify the package
@@ -124,7 +138,7 @@ The command writes:
 /etc/litearm/client.env             optional environment secrets, mode 0600
 ```
 
-The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved, or when the resulting configuration does not decode with the client schema. The doctor checks the serial device separately.
+The wizard does not print the MQTT password. It refuses to write a configuration when the camera cannot be resolved, or when the resulting configuration does not decode with the client schema. In 0.8.0 it also rejects a valid OpenCV camera configuration with `configuration is invalid: KeyError: 'opencv'`; see the manual configuration steps below. The doctor checks the serial device separately.
 
 By default the wizard keeps the motion gates off: `robot.enable_on_startup`, `robot.enable_on_connect`, and `inference.allow_remote_motion` are false. Complete the safety check in step 8 first. Then enable the gates with the same values:
 
@@ -145,6 +159,17 @@ The wizard writes `robot.gripper_enable_on_connect` together with the arm enable
 Enabling startup hold energizes the arm immediately on the next service start. Keep the workspace clear and the physical emergency stop reachable.
 
 For a gripperless arm, answer No to the gripper question. The client then exposes `joint1.pos` through `joint7.pos` and omits every LiteGrip operation.
+
+### Manual configuration when the wizard fails
+
+In 0.8.0, `litearm setup` exits with `configuration is invalid: KeyError: 'opencv'` and writes no file. Create `/etc/litearm/config.local.json` manually from the [configuration reference](configuration.md), then set ownership and mode:
+
+```bash
+sudo chown litearm:litearm /etc/litearm/config.local.json
+sudo chmod 0600 /etc/litearm/config.local.json
+```
+
+For a fitted LiteGrip, keep exactly one calibration source (`robot.gripper_mount` or `robot.gripper_calibration_path`) and set `robot.gripper_channel` to the interface from step 2. The service startup path decodes the same file; the failure is specific to the setup and doctor decode path.
 
 ### Arm maintenance
 
@@ -203,6 +228,8 @@ The service starts the client only. It does not command motion until the platfor
    sudo litearm setup --enable-motion
    sudo systemctl restart litearm-robot-client
    ```
+
+   If `litearm setup --enable-motion` exits with `configuration is invalid: KeyError: 'opencv'`, set `robot.enable_on_startup`, `robot.enable_on_connect`, and `inference.allow_remote_motion` to `true` in `/etc/litearm/config.local.json` instead, then restart the service.
 
    The arm energizes on restart. Keep the workspace clear and the physical emergency stop reachable.
 5. Run the first operation at low speed and in an unrestricted workspace.

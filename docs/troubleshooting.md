@@ -22,6 +22,7 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | Arm does not enable | Emergency stop or fault latch | Release the physical emergency stop. If the firmware reports a latched fault, stop the service and run `sudo litearm arm reset`; do not clear a latch without checking the cause. |
 | Arm holds but does not move | Collection is active, or remote motion is disabled | Collection and inference are mutually exclusive. Check `inference.allow_remote_motion` and the operation state. |
 | Arm drops after a USB disconnect | The firmware watchdog tripped | Reconnect the USB device, read the arm state, and enable again after the fault is cleared. |
+| Gripper does not connect; doctor reports `CAN ... down or missing` | `robot.gripper_channel` is not the actual SocketCAN interface, or the interface is down | Run `ip -br link`, set `robot.gripper_channel` to the name shown, and bring the interface up: `sudo ip link set <name> up type can bitrate 1000000`. |
 
 ## 3. Camera and video
 
@@ -58,6 +59,8 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | Service exits immediately after start | Invalid configuration or a missing device | `litearm logs` shows the startup error. Run `litearm doctor`. |
 | Doctor reports `configuration decode` FAIL | Unknown field or an invalid combination in the configuration | Compare the file with the installed [configuration reference](configuration.md). Pass the startup payload values for a fitted gripper, and keep the arm and gripper enable flags equal. |
 | Doctor reports only `configuration decode: KeyError: 'opencv'` | In 0.8.0, `litearm doctor` decodes before the OpenCV camera type is registered; the service startup path does not have this gap | If `litearm logs` shows the service loaded the configuration and connected to MQTT, continue. Treat any other decode error as a real configuration defect. |
+| `litearm setup` exits with `configuration is invalid: KeyError: 'opencv'` and writes no file | 0.8.0 setup decodes the OpenCV camera configuration through the same path that does not register the camera type | Create `/etc/litearm/config.local.json` from the [configuration reference](configuration.md), set mode 0600 and owner `litearm`, then continue. The service startup path decodes the same file. |
+| Configuration decode reports `configure exactly one gripper calibration source` | A fitted LiteGrip has neither `robot.gripper_mount` nor `robot.gripper_calibration_path` | Set exactly one field: `gripper_mount` (`normal` or `reverse`) without a measured file, or `gripper_calibration_path` with a measured JSON. |
 | Service cannot access the serial port | Another process owns `/dev/ttyACM0` | Stop the other client. Only one process may own the serial port. |
 | Disk fills during recording | Dataset root on a small partition | Point `dataset.root` to a larger disk, or archive datasets. |
 

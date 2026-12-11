@@ -77,9 +77,40 @@ A gripperless robot with one wrist camera and remote inference:
 }
 ```
 
-`litearm setup` writes the real password. Do not copy a password into a ticket, chat, or document.
+`litearm setup` writes the real password when it completes. In 0.8.0 it exits with `configuration is invalid: KeyError: 'opencv'` before writing; create the file manually as described in the [deployment guide](deployment.md). Do not copy a password into a ticket, chat, or document.
 
-The setup wizard writes the motion gates off by default. Complete the safety check, then run `sudo litearm setup --enable-motion` to enable startup hold and remote motion. The example above shows the enabled state.
+The setup wizard writes the motion gates off by default. Complete the safety check, then run `sudo litearm setup --enable-motion` to enable startup hold and remote motion. In 0.8.0, set the same fields in the file manually because the wizard does not write. The example above shows the enabled state.
+
+### Fitted LiteGrip
+
+For a fitted LiteGrip with compliant jaws during zero-gravity collection, use this robot block:
+
+```json
+"robot": {
+  "type": "litearm_grip_camera",
+  "id": "80B21061",
+  "port": null,
+  "gripper_present": true,
+  "calibration_dir": "/var/lib/litearm/calibration",
+  "gripper_channel": "can1",
+  "gripper_mount": "normal",
+  "gripper_enable_on_connect": false,
+  "enable_on_startup": false,
+  "enable_on_connect": true,
+  "zero_gravity_on_collection": true,
+  "cameras": {
+    "wrist": {
+      "type": "opencv",
+      "index_or_path": "auto",
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    }
+  }
+}
+```
+
+Set `gripper_channel` to the interface from `ip -br link` (for example `can1`). Match `gripper_mount` to the mounted gripper (`normal` or `reverse`), or replace it with `gripper_calibration_path` and a measured file. Keep `teleop.passive_recording=false`.
 
 ## 3. Robot fields
 
@@ -103,8 +134,12 @@ The defaults below are the client schema defaults. Where `litearm setup` writes 
 | `robot.cameras.wrist.width` | `640` | Capture width. |
 | `robot.cameras.wrist.height` | `480` | Capture height. |
 | `robot.cameras.wrist.fps` | `30` | Capture frame rate. |
-| `robot.gripper_channel` | `can0` | SocketCAN interface for LiteGrip. Ignored when `gripper_present` is false. |
+| `robot.gripper_channel` | `can0` | SocketCAN interface for LiteGrip. Read the actual name from `ip -br link`; some hosts enumerate it as `can1` or higher. The interface must be up. Ignored when `gripper_present` is false. |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID. |
+| `robot.gripper_calibration_path` | `null` | Absolute path to a measured LiteGrip calibration JSON. Set exactly one of this field and `robot.gripper_mount` when `gripper_present` is true. |
+| `robot.gripper_mount` | `null` | Calibration template for a fitted LiteGrip: `normal` or `reverse`. Set exactly one of this field and `robot.gripper_calibration_path`. The template is nominal; use a measured file when one is available. |
+
+When `gripper_present=true`, set exactly one calibration source. Put a measured LiteGrip calibration JSON under `/var/lib/litearm/calibration/` and set `robot.gripper_calibration_path` to its absolute path. If you do not have a measured file, set `robot.gripper_mount` to the template that matches the mounted gripper. The packaged configuration template uses `gripper_mount: normal`; replace it with `gripper_calibration_path` when you have a measured file. The client does not bring up the SocketCAN interface: run `ip -br link`, set `robot.gripper_channel` to the name shown, and bring the interface up before starting the service.
 
 In zero-gravity drag mode (`robot.zero_gravity_on_collection=true`), you may set `robot.gripper_enable_on_connect=false` with `robot.enable_on_connect=true` and `teleop.passive_recording=false`. The client enables the gripper with zero torque so you can open and close the jaws by hand. Do not disable the motor to free the jaws.
 
@@ -112,7 +147,7 @@ With `zero_gravity_on_collection=true`, a successful connect logs `zero-gravity 
 
 A fitted gripper requires measured payload mass and centre of mass. The setup wizard asks for them when motion is enabled; only the operator can measure them. The client applies the configured values at startup while the arm is disabled and verifies the readback before enabling. `sudo litearm arm payload <kg> <x> <y> <z>` applies the same values during maintenance.
 
-Keep `robot.calibration_dir`, `dataset.root`, and `inference.inference_log_path` absolute. `litearm setup` writes paths under `/var/lib/litearm`; a relative path in a hand-edited file resolves against the service directory and can be replaced during an upgrade.
+Keep `robot.calibration_dir`, `robot.gripper_calibration_path`, `dataset.root`, and `inference.inference_log_path` absolute. `litearm setup` writes paths under `/var/lib/litearm`; a relative path in a hand-edited file resolves against the service directory and can be replaced during an upgrade.
 
 `litearm doctor` decodes the whole file with the same schema as the service startup. An unknown field, a wrong value type, or an invalid combination such as mismatched arm and gripper enable flags outside zero-gravity mode is reported as a `configuration decode` failure.
 

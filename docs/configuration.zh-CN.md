@@ -77,9 +77,40 @@ sudo systemctl restart litearm-robot-client
 }
 ```
 
-`litearm setup` 会写入真实密码。不要把密码复制到工单、聊天或文档中。
+`litearm setup` 成功时会写入真实密码。0.8.0 中，它会在写入前以 `configuration is invalid: KeyError: 'opencv'` 退出；按[部署指南](deployment.zh-CN.md)手工创建文件。不要把密码复制到工单、聊天或文档中。
 
-配置向导默认关闭运动门控。完成安全检查后执行 `sudo litearm setup --enable-motion` 开启启动保持和远程运动。上面的示例展示的是开启后的状态。
+配置向导默认关闭运动门控。完成安全检查后执行 `sudo litearm setup --enable-motion` 开启启动保持和远程运动。0.8.0 中向导不写文件，改为在配置文件中手工设置相同的字段。上面的示例展示的是开启后的状态。
+
+### 带 LiteGrip 的零重力配置
+
+已安装 LiteGrip、并希望零重力采集时夹爪柔顺手拖时，使用下面的 robot 段：
+
+```json
+"robot": {
+  "type": "litearm_grip_camera",
+  "id": "80B21061",
+  "port": null,
+  "gripper_present": true,
+  "calibration_dir": "/var/lib/litearm/calibration",
+  "gripper_channel": "can1",
+  "gripper_mount": "normal",
+  "gripper_enable_on_connect": false,
+  "enable_on_startup": false,
+  "enable_on_connect": true,
+  "zero_gravity_on_collection": true,
+  "cameras": {
+    "wrist": {
+      "type": "opencv",
+      "index_or_path": "auto",
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    }
+  }
+}
+```
+
+`gripper_channel` 用 `ip -br link` 中的实际接口名（例如 `can1`）。`gripper_mount` 要与夹爪安装方向一致（`normal` 或 `reverse`），或替换为 `gripper_calibration_path` 和实测文件。保持 `teleop.passive_recording=false`。
 
 ## 3. 机器人字段
 
@@ -103,8 +134,12 @@ sudo systemctl restart litearm-robot-client
 | `robot.cameras.wrist.width` | `640` | 采集宽度。 |
 | `robot.cameras.wrist.height` | `480` | 采集高度。 |
 | `robot.cameras.wrist.fps` | `30` | 采集帧率。 |
-| `robot.gripper_channel` | `can0` | LiteGrip 使用的 SocketCAN 接口。`gripper_present=false` 时忽略。 |
+| `robot.gripper_channel` | `can0` | LiteGrip 使用的 SocketCAN 接口。用 `ip -br link` 读取实际名称；有多个 CAN 适配器的主机可能枚举为 `can1` 或更高。接口必须为 UP。`gripper_present=false` 时忽略。 |
 | `robot.gripper_can_id` | `8` | LiteGrip CAN ID。 |
+| `robot.gripper_calibration_path` | `null` | 实测 LiteGrip 标定 JSON 的绝对路径。`gripper_present=true` 时与 `robot.gripper_mount` 二选一。 |
+| `robot.gripper_mount` | `null` | 已安装 LiteGrip 的标定模板：`normal` 或 `reverse`。与 `robot.gripper_calibration_path` 二选一。模板是标称值；有实测文件时优先使用文件。 |
+
+`gripper_present=true` 时，必须设置且只设置一个标定来源。把实测 LiteGrip 标定 JSON 放到 `/var/lib/litearm/calibration/`，并把 `robot.gripper_calibration_path` 设为它的绝对路径。没有实测文件时，把 `robot.gripper_mount` 设为与夹爪安装方向一致的模板。随包配置模板使用 `gripper_mount: normal`；有实测文件时替换为 `gripper_calibration_path`。客户端不会拉起 SocketCAN 接口：先用 `ip -br link` 确认接口名，设置 `robot.gripper_channel`，并在启动服务前把接口置为 UP。
 
 零重力拖拽模式（`robot.zero_gravity_on_collection=true`）下，可以在 `robot.enable_on_connect=true` 且 `teleop.passive_recording=false` 时把 `robot.gripper_enable_on_connect` 设为 `false`。客户端会以零力矩使能夹爪，可手动开合；不要通过禁用电机来让夹爪变松。
 
@@ -112,7 +147,7 @@ sudo systemctl restart litearm-robot-client
 
 安装夹爪时，必须提供实测的负载质量和质心。配置向导会在开启运动时询问这些值，但测量只能由操作人员完成。客户端启动时会在机械臂未使能的状态下应用配置值，并在使能前校验回读值。维护时可使用 `sudo litearm arm payload <kg> <x> <y> <z>` 应用相同的值。
 
-`robot.calibration_dir`、`dataset.root` 和 `inference.inference_log_path` 必须使用绝对路径。`litearm setup` 会写入 `/var/lib/litearm` 下的路径；手工编辑时使用相对路径，会相对服务目录解析，并可能在升级时被替换。
+`robot.calibration_dir`、`robot.gripper_calibration_path`、`dataset.root` 和 `inference.inference_log_path` 必须使用绝对路径。`litearm setup` 会写入 `/var/lib/litearm` 下的路径；手工编辑时使用相对路径，会相对服务目录解析，并可能在升级时被替换。
 
 `litearm doctor` 会按服务启动时相同的 schema 解码整个配置文件。未知字段、类型错误，或零重力模式之外机械臂与夹爪使能开关不一致等组合错误，都会报告为 `configuration decode` 失败。
 
