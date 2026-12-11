@@ -88,10 +88,10 @@ sudo systemctl restart litearm-robot-client
 | `robot.type` | `litearm_grip_camera` | 机器人插件名。保持该值。 |
 | `robot.id` | 无 | 平台注册的设备 ID。 |
 | `robot.port` | `null` | 串口。`null` 自动选择 STM32 CDC 设备。 |
-| `robot.gripper_present` | `true` | `false` 暴露 `joint1.pos` 到 `joint7.pos`，并禁用 LiteGrip 操作。 |
-| `robot.calibration_dir` | `/var/lib/litearm/calibration` | 每台设备独立的标定文件。 |
-| `robot.enable_on_startup` | `false` | MQTT 启动前使能机械臂并保持当前姿态。配置向导在运行 `litearm setup --enable-motion` 之前保持 false。配置 `collection_robot` 时必须为 `false`；运行时机械臂由上游遥操持有。 |
-| `robot.enable_on_connect` | `false` | 操作连接时使能机械臂。配置向导在 `--enable-motion` 之前保持 false。 |
+| `robot.gripper_present` | `true` | `false` 暴露 `joint1.pos` 到 `joint7.pos`，并禁用 LiteGrip 操作。配置向导默认选 No（`false`）。 |
+| `robot.calibration_dir` | `null` | 每台设备独立的标定文件。`litearm setup` 写入 `/var/lib/litearm/calibration`。 |
+| `robot.enable_on_startup` | `false` | MQTT 启动前使能机械臂并保持当前姿态。`litearm setup --enable-motion` 会设为 `true`。配置 `collection_robot` 时必须为 `false`；运行时机械臂由上游遥操持有。 |
+| `robot.enable_on_connect` | `false` | 操作连接时使能机械臂。`litearm setup --enable-motion` 会设为 `true`。 |
 | `robot.gripper_enable_on_connect` | `false` | 操作连接时使能 LiteGrip。`gripper_present=true` 且 `zero_gravity_on_collection=false` 时必须与 `robot.enable_on_connect` 相同；零重力拖拽模式下可以设为 `false`，让夹爪保持柔顺、可手动开合。 |
 | `robot.startup_payload_mass_kg` | `null` | 实测末端负载质量，单位 kg。安装夹爪且启动使能时必填。 |
 | `robot.startup_payload_com_m` | `null` | 法兰坐标系下的实测负载质心，`[x, y, z]`，单位 m。 |
@@ -114,6 +114,8 @@ sudo systemctl restart litearm-robot-client
 
 `auto` 选择器会在操作连接时探测每个 V4L2 接口的第一个采集节点。它跳过 metadata、depth 和 IR 节点，在 `robot.camera_fourcc` 为空时依次尝试 YUYV、MJPG 和驱动默认格式，并记录选中的设备、格式和帧尺寸。探测在可 kill 的子进程中执行，单个无响应的节点不会卡住客户端。
 
+零重力拖拽模式（`robot.zero_gravity_on_collection=true`）下，可以在 `robot.enable_on_connect=true` 且 `teleop.passive_recording=false` 时把 `robot.gripper_enable_on_connect` 设为 `false`。客户端会以零力矩使能夹爪，可手动开合；不要通过禁用电机来让夹爪变松。
+
 遥操录制模式下，两路相机都必须使用 640×480、30 fps。
 安装夹爪时，必须提供实测的负载质量和质心。运动使能时配置向导会询问这些值；只有操作员能测量。客户端在机械臂未使能时写入启动负载值，并在使能前回读校验。维护时可使用 `sudo litearm arm payload <kg> <x> <y> <z>` 写入相同数值。
 
@@ -129,7 +131,7 @@ sudo systemctl restart litearm-robot-client
 | `dataset.fps` | `30` | 录制帧率。 |
 | `dataset.video` | `true` | 编码视频。 |
 | `dataset.vcodec` | `h264` | 视频 codec。平台上传路径会拒绝视频特征不是 `h264` 的数据集。 |
-| `dataset.action_source` | `current_action` | `current_action` 记录同一帧的 action。`previous_state` 记录上一帧已保存的状态；`next_state` 记录下一条已保存的状态，是单臂默认值。同一数据集不能混用这些规则；切换规则时必须使用新的 `taskDir`。 |
+| `dataset.action_source` | `current_action` | `current_action` 用本帧状态；`previous_state` 用上一帧状态；`next_state` 用下一帧成功记录的状态，`litearm setup` 会在单臂拖拽模式下写入该值。同一数据集只能使用一种规则；切换规则时新建数据集。 |
 | `dataset.push_to_hub` | `false` | 上传到 Hugging Face Hub。平台上传场景保持 false。 |
 
 ## 5. MQTT 字段
@@ -180,7 +182,7 @@ HTTP MessagePack 传输发送 `observation.images.front`、`observation.images.w
 | `collection_teleop.type` | 无 | `litearm_teleop_action`。只读主臂和夹爪动作源。 |
 | `collection_robot`、`collection_teleop` | 无 | 两段必须同时设置或同时省略。两段的 record source 字段必须完全一致。完整示例和字段表见下方的[完整采集配置示例](#完整采集配置示例)和 [record source 字段](#record-source-字段)。 |
 | `teleop.type` | 无 | `litearm_echo`，单臂回显遥操作器。遥操录制模式下省略 `teleop` 或设为 `null`。 |
-| `teleop.passive_recording` | `false` | `true` 只记录实测关节姿态，不发送电机目标。它与 `enable_on_connect=true` 不能同时使用，因此零重力拖拽必须为 `false`。 |
+| `teleop.passive_recording` | `false` | `true` 只记录实测关节姿态，不发送电机目标。`robot.enable_on_connect=true` 时必须设为 `false`；`litearm_echo` 会拒绝该组合，因此零重力拖拽必须为 `false`。 |
 | `video_streams` | 空 | 平台窗格名到公开 HTTPS WebRTC URL 的映射。每路相机一项。 |
 | `video_streams.left_wrist_camera` | 无 | `wrist` 相机上报的 URL，通常为 `https://<robot-host>:8443`。 |
 | `video_streams.head_camera` | 无 | `front` 相机上报的 URL，通常为 `https://<robot-host>:8444`。旧的单条 `left_wrist_camera` 配置提供主机和起始端口，客户端把下一个端口分配给第二路相机。 |

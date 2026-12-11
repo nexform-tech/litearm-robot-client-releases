@@ -52,7 +52,9 @@ sudo litearm setup
     "zero_gravity_on_collection": true,
     "enable_on_connect": true,
     "gripper_enable_on_connect": false,
-    "enable_on_startup": false
+    "enable_on_startup": false,
+    "gripper_channel": "can0",
+    "gripper_calibration_path": "/var/lib/litearm/calibration/litegrip.json"
   },
   "dataset": {"action_source": "next_state"}
 }

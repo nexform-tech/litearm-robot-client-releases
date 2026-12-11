@@ -55,7 +55,7 @@ litearm logs --since "2026-12-03 14:00"
 ```bash
 sudo litearm update --check
 sudo litearm update
-sudo litearm update --version 0.1.1
+sudo litearm update --version 0.8.0
 sudo litearm rollback
 ```
 

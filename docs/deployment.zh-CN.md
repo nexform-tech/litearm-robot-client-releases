@@ -56,10 +56,10 @@ ls -l /dev/video*
 
 ## 3. 下载并校验安装包
 
-从同一个 Release 下载安装包和校验文件。把 `VERSION` 设为 Release 页面显示的版本；示例使用 `0.1.0`：
+从同一个 Release 下载安装包和校验文件。把 `VERSION` 设为 Release 页面显示的版本；示例使用 `0.8.0`：
 
 ```bash
-VERSION=0.1.0
+VERSION=0.8.0
 BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"
 curl -fLO "${BASE}/litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz"
 curl -fLO "${BASE}/SHA256SUMS"
@@ -244,7 +244,7 @@ sudo litearm update
 安装指定版本，或回到上一个版本：
 
 ```bash
-sudo litearm update --version 0.1.1
+sudo litearm update --version 0.8.0
 sudo litearm rollback
 ```
 

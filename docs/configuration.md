@@ -90,10 +90,10 @@ The setup wizard writes the motion gates off by default. Complete the safety che
 | `robot.type` | `litearm_grip_camera` | Robot plugin name. Keep this value. |
 | `robot.id` | none | Device ID registered on the platform. |
 | `robot.port` | `null` | Serial port. `null` selects the STM32 CDC device automatically. |
-| `robot.gripper_present` | `true` | `false` exposes `joint1.pos` through `joint7.pos` and disables LiteGrip operations. |
-| `robot.calibration_dir` | `/var/lib/litearm/calibration` | Per-device calibration files. |
-| `robot.enable_on_startup` | `false` | Enable the arm and hold the current pose before MQTT starts. The setup wizard keeps it false until you run `litearm setup --enable-motion`. Must be `false` when `collection_robot` is configured; the upstream teleoperation owns the arm at runtime. |
-| `robot.enable_on_connect` | `false` | Enable the arm when an operation connects. The setup wizard keeps it false until `--enable-motion`. |
+| `robot.gripper_present` | `true` | `false` exposes `joint1.pos` through `joint7.pos` and disables LiteGrip operations. The setup wizard defaults to No (`false`). |
+| `robot.calibration_dir` | `null` | Per-device calibration files. `litearm setup` writes `/var/lib/litearm/calibration`. |
+| `robot.enable_on_startup` | `false` | Enable the arm and hold the current pose before MQTT starts. `litearm setup --enable-motion` sets it to `true`. Must be `false` when `collection_robot` is configured; the upstream teleoperation owns the arm at runtime. |
+| `robot.enable_on_connect` | `false` | Enable the arm when an operation connects. `litearm setup --enable-motion` sets it to `true`. |
 | `robot.gripper_enable_on_connect` | `false` | Enable LiteGrip when an operation connects. Must equal `robot.enable_on_connect` when `gripper_present` is true, except in zero-gravity drag mode (`zero_gravity_on_collection=true`), where `false` keeps the gripper compliant and hand-movable. |
 | `robot.startup_payload_mass_kg` | `null` | Measured end-effector payload mass in kg. Required with a fitted gripper and startup enable. |
 | `robot.startup_payload_com_m` | `null` | Measured payload centre of mass in the flange frame, `[x, y, z]` in metres. |
@@ -120,6 +120,8 @@ then the driver default unless `robot.camera_fourcc` is set, and logs the
 selected device, format, and frame size. The probe runs in a killable
 subprocess, so one unresponsive node does not block the client.
 
+In zero-gravity drag mode (`robot.zero_gravity_on_collection=true`), you may set `robot.gripper_enable_on_connect=false` with `robot.enable_on_connect=true` and `teleop.passive_recording=false`. The client enables the gripper with zero torque so you can open and close the jaws by hand. Do not disable the motor to free the jaws.
+
 In the teleoperation record mode, both cameras must use 640×480 at 30 fps.
 A fitted gripper requires measured payload mass and centre of mass. The setup
 wizard asks for them when motion is enabled; only the operator can measure
@@ -145,7 +147,7 @@ reported as a `configuration decode` failure.
 | `dataset.fps` | `30` | Recording frame rate. |
 | `dataset.video` | `true` | Encode video. |
 | `dataset.vcodec` | `h264` | Video codec. The platform upload path rejects a dataset whose video feature is not `h264`. |
-| `dataset.action_source` | `current_action` | `current_action` records the same-frame action. `previous_state` records the preceding saved state; `next_state` records the following saved state and is the single-arm default. A dataset must not mix the rules; use a new `taskDir` when the rule changes. |
+| `dataset.action_source` | `current_action` | `current_action` labels each frame with the same-frame state. `previous_state` labels it with the preceding state; `next_state` labels it with the next successfully recorded state and is what `litearm setup` writes for the single-arm drag mode. A dataset must use one rule; start a new dataset when the rule changes. |
 | `dataset.push_to_hub` | `false` | Upload to the Hugging Face Hub. Leave false for platform uploads. |
 
 ## 5. MQTT fields
@@ -206,7 +208,7 @@ zero-gravity drag workflow and its two field failures.
 | `collection_teleop.type` | none | `litearm_teleop_action`. Read-only leader and gripper action source. |
 | `collection_robot`, `collection_teleop` | none | Set both sections together or neither. Both must carry identical record-source fields. See the [full collection example](#full-collection-example) and the record source field table below. |
 | `teleop.type` | none | `litearm_echo` for the single-arm echo teleoperator. Omit `teleop` or set it to `null` in the teleoperation record mode. |
-| `teleop.passive_recording` | `false` | `true` records measured joint poses without sending motor targets. It is rejected together with `enable_on_connect=true`, so zero-gravity drag requires `false`. |
+| `teleop.passive_recording` | `false` | `true` records measured joint poses without sending motor targets. Set `false` when `robot.enable_on_connect=true`; `litearm_echo` rejects the combination, so zero-gravity drag requires `false`. |
 | `video_streams` | empty | Map of platform pane name to public HTTPS WebRTC URL. Use one entry per camera. |
 | `video_streams.left_wrist_camera` | none | URL reported for the `wrist` camera, normally `https://<robot-host>:8443`. |
 | `video_streams.head_camera` | none | URL reported for the `front` camera, normally `https://<robot-host>:8444`. A legacy single `left_wrist_camera` entry seeds the host and port; the client assigns the next port to the second camera. |

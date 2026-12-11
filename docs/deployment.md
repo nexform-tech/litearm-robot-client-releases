@@ -56,10 +56,11 @@ Connect the camera directly to a USB 3 port. USB 2.0 can stream 640×480 at 30 f
 
 ## 3. Download and verify the package
 
-Download the release artifact and the checksum file from the same release. Set `VERSION` to the version shown on the release page; the example uses `0.1.0`:
+Download the release artifact and the checksum file from the same release. Set
+`VERSION` to the version shown on the release page; the example uses `0.8.0`:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.8.0
 BASE="https://github.com/nexform-tech/litearm-robot-client-releases/releases/download/v${VERSION}"
 curl -fLO "${BASE}/litearm-robot-client-${VERSION}-linux-x86_64-py311.tar.gz"
 curl -fLO "${BASE}/SHA256SUMS"
@@ -251,7 +252,7 @@ sudo litearm update
 Install a specific release, or return to the previous one:
 
 ```bash
-sudo litearm update --version 0.1.1
+sudo litearm update --version 0.8.0
 sudo litearm rollback
 ```
 
