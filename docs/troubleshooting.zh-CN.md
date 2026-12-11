@@ -22,6 +22,7 @@
 | 机械臂无法使能 | 急停或故障锁存 | 释放物理急停。固件报告锁存故障时，停止服务并执行 `sudo litearm arm reset`；不要未确认原因就清除锁存。 |
 | 机械臂保持但不运动 | 采集正在进行，或远程运动被禁用 | 采集和推理互斥。检查 `inference.allow_remote_motion` 和当前操作状态。 |
 | USB 断连后机械臂下落 | 固件看门狗触发 | 重新连接 USB，读取机械臂状态，清除故障后再使能。 |
+| 夹爪无法连接；doctor 报 `CAN ... down or missing` | `robot.gripper_channel` 不是实际 SocketCAN 接口，或接口未启用 | 运行 `ip -br link`，把 `robot.gripper_channel` 设为实际名称，并拉起接口：`sudo ip link set <name> up type can bitrate 1000000`。 |
 
 ## 3. 相机与视频
 
@@ -57,6 +58,9 @@
 | --- | --- | --- |
 | 服务启动后立即退出 | 配置无效或设备缺失 | `litearm logs` 显示启动错误。运行 `litearm doctor`。 |
 | doctor 报告 `configuration decode` 失败 | 配置中存在未知字段或无效组合 | 对照已安装版本的[配置参考](configuration.zh-CN.md)。安装夹爪时提供启动负载值，并保持机械臂和夹爪使能开关一致。 |
+| doctor 仅报 `configuration decode: KeyError: 'opencv'` | 0.8.0 的 doctor 在注册 OpenCV 相机类型之前解码；服务启动路径没有该缺口 | 若 `litearm logs` 显示服务已加载配置并连接 MQTT，可继续。其他 decode 错误仍按配置缺陷处理。 |
+| `litearm setup` 以 `configuration is invalid: KeyError: 'opencv'` 退出且不写文件 | 0.8.0 的 setup 通过与 doctor 相同的、未注册 OpenCV 相机类型的路径解码配置 | 按[配置参考](configuration.zh-CN.md)手工创建 `/etc/litearm/config.local.json`，设置权限 0600、属主 `litearm` 后继续。服务启动路径能解码同一份文件。 |
+| configuration decode 报 `configure exactly one gripper calibration source` | 已安装 LiteGrip，但 `robot.gripper_mount` 和 `robot.gripper_calibration_path` 都未设置 | 二选一：没有实测文件时设 `gripper_mount`（`normal` 或 `reverse`）；有实测 JSON 时设 `gripper_calibration_path`。 |
 | 服务无法访问串口 | 另一个进程占用了 `/dev/ttyACM0` | 停止另一个客户端。串口只能由一个进程占用。 |
 | 录制过程中磁盘写满 | 数据集目录位于小分区 | 把 `dataset.root` 指向更大的磁盘，或归档数据集。 |
 
