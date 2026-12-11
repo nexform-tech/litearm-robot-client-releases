@@ -178,7 +178,7 @@ sudo litearm doctor
 
 doctor 会检查主机、安装包、配置、服务、串口、相机、按需检查 CAN 接口、MQTT 连通性、按需检查推理端点，以及磁盘剩余空间。每项输出 `PASS`、`WARN` 或 `FAIL`，出现 `FAIL` 时退出码非零。
 
-预期结果：所有必需项都是 `PASS`。启动运动前先处理 `FAIL`。参见[故障排查](troubleshooting.zh-CN.md)。
+预期结果：所有必需项都是 `PASS`。0.8.0 中，合法的 OpenCV 相机配置可能让 `configuration decode` 报 `KeyError: 'opencv'`；若 `litearm logs` 显示服务已加载配置并连接 MQTT，可继续。其余 `FAIL` 必须在启动运动前解决。参见[故障排查](troubleshooting.zh-CN.md)。
 
 ## 7. 启动服务
 

@@ -57,6 +57,7 @@ This guide maps common field symptoms to causes and actions. Run `sudo litearm d
 | --- | --- | --- |
 | Service exits immediately after start | Invalid configuration or a missing device | `litearm logs` shows the startup error. Run `litearm doctor`. |
 | Doctor reports `configuration decode` FAIL | Unknown field or an invalid combination in the configuration | Compare the file with the installed [configuration reference](configuration.md). Pass the startup payload values for a fitted gripper, and keep the arm and gripper enable flags equal. |
+| Doctor reports only `configuration decode: KeyError: 'opencv'` | In 0.8.0, `litearm doctor` decodes before the OpenCV camera type is registered; the service startup path does not have this gap | If `litearm logs` shows the service loaded the configuration and connected to MQTT, continue. Treat any other decode error as a real configuration defect. |
 | Service cannot access the serial port | Another process owns `/dev/ttyACM0` | Stop the other client. Only one process may own the serial port. |
 | Disk fills during recording | Dataset root on a small partition | Point `dataset.root` to a larger disk, or archive datasets. |
 

@@ -116,6 +116,8 @@ sudo systemctl restart litearm-robot-client
 
 `litearm doctor` 会按服务启动时相同的 schema 解码整个配置文件。未知字段、类型错误，或零重力模式之外机械臂与夹爪使能开关不一致等组合错误，都会报告为 `configuration decode` 失败。
 
+0.8.0 中，合法的 OpenCV 相机配置也会被报为 `configuration decode: KeyError: 'opencv'`。修改文件前先查看 `litearm logs` 中的服务启动结果；参见[故障排查](troubleshooting.zh-CN.md)。
+
 ## 4. 数据字段
 
 | 字段 | 默认值 | 说明 |

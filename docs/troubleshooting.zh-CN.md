@@ -57,6 +57,7 @@
 | --- | --- | --- |
 | 服务启动后立即退出 | 配置无效或设备缺失 | `litearm logs` 显示启动错误。运行 `litearm doctor`。 |
 | doctor 报告 `configuration decode` 失败 | 配置中存在未知字段或无效组合 | 对照已安装版本的[配置参考](configuration.zh-CN.md)。安装夹爪时提供启动负载值，并保持机械臂和夹爪使能开关一致。 |
+| doctor 仅报 `configuration decode: KeyError: 'opencv'` | 0.8.0 的 doctor 在注册 OpenCV 相机类型之前解码；服务启动路径没有该缺口 | 若 `litearm logs` 显示服务已加载配置并连接 MQTT，可继续。其他 decode 错误仍按配置缺陷处理。 |
 | 服务无法访问串口 | 另一个进程占用了 `/dev/ttyACM0` | 停止另一个客户端。串口只能由一个进程占用。 |
 | 录制过程中磁盘写满 | 数据集目录位于小分区 | 把 `dataset.root` 指向更大的磁盘，或归档数据集。 |
 

@@ -178,7 +178,7 @@ sudo litearm doctor
 
 The doctor checks the host, package, configuration, service, serial port, camera, CAN interface when configured, MQTT connectivity, the inference endpoint when configured, and free disk space. It prints `PASS`, `WARN`, or `FAIL` for each check and exits non-zero on `FAIL`.
 
-Expected result: every required check is `PASS`. Resolve `FAIL` items before starting motion. See [Troubleshooting](troubleshooting.md).
+Expected result: every required check is `PASS`. On 0.8.0, a valid OpenCV camera configuration may make `configuration decode` report `KeyError: 'opencv'`; if `litearm logs` shows the service loaded the configuration and connected to MQTT, continue. Resolve every other `FAIL` before starting motion. See [Troubleshooting](troubleshooting.md).
 
 ## 7. Start the service
 

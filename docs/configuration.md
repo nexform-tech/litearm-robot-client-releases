@@ -116,6 +116,8 @@ Keep `robot.calibration_dir`, `dataset.root`, and `inference.inference_log_path`
 
 `litearm doctor` decodes the whole file with the same schema as the service startup. An unknown field, a wrong value type, or an invalid combination such as mismatched arm and gripper enable flags outside zero-gravity mode is reported as a `configuration decode` failure.
 
+In 0.8.0, a valid OpenCV camera configuration is also reported as `configuration decode: KeyError: 'opencv'`. Check `litearm logs` for the service startup result before changing the file; see [troubleshooting](troubleshooting.md).
+
 ## 4. Dataset fields
 
 | Field | Default | Description |
