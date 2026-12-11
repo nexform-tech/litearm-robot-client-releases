@@ -33,6 +33,7 @@ A gripperless robot with one wrist camera and remote inference:
     "calibration_dir": "/var/lib/litearm/calibration",
     "enable_on_startup": true,
     "enable_on_connect": true,
+    "zero_gravity_on_collection": true,
     "cameras": {
       "wrist": {
         "type": "opencv",
@@ -93,11 +94,11 @@ The defaults below are the client schema defaults. Where `litearm setup` writes 
 | `robot.calibration_dir` | `null` | Per-device calibration files. `litearm setup` writes `/var/lib/litearm/calibration`. |
 | `robot.enable_on_startup` | `false` | Enable the arm and hold the current pose before MQTT starts. `litearm setup --enable-motion` sets it to `true`. |
 | `robot.enable_on_connect` | `false` | Enable the arm when an operation connects. `litearm setup --enable-motion` sets it to `true`. |
-| `robot.gripper_enable_on_connect` | `false` | Enable LiteGrip when an operation connects. Must equal `robot.enable_on_connect` when `gripper_present` is true. |
+| `robot.gripper_enable_on_connect` | `false` | Enable LiteGrip when an operation connects. Must equal `robot.enable_on_connect` when `gripper_present` is true, except in zero-gravity drag mode, where `false` keeps the gripper compliant and hand-movable. |
 | `robot.startup_payload_mass_kg` | `null` | Measured end-effector payload mass in kg. Required with a fitted gripper and startup enable. |
 | `robot.startup_payload_com_m` | `null` | Measured payload centre of mass in the flange frame, `[x, y, z]` in metres. |
 | `robot.disable_on_disconnect` | `false` | Keep the arm enabled after an operation disconnects. |
-| `robot.zero_gravity_on_collection` | `false` | Enter drag-teach mode during collection. The setup wizard writes `true`. |
+| `robot.zero_gravity_on_collection` | `false` | Enter drag-teach mode during collection. The setup wizard writes `true`. During collection it requires `enable_on_connect=true` and `teleop.passive_recording=false`. |
 | `robot.cameras.wrist.index_or_path` | `auto` | `auto` resolves by USB identity; a by-id path is also accepted. |
 | `robot.cameras.wrist.width` | `640` | Capture width. |
 | `robot.cameras.wrist.height` | `480` | Capture height. |
@@ -107,11 +108,13 @@ The defaults below are the client schema defaults. Where `litearm setup` writes 
 
 In zero-gravity drag mode (`robot.zero_gravity_on_collection=true`), you may set `robot.gripper_enable_on_connect=false` with `robot.enable_on_connect=true` and `teleop.passive_recording=false`. The client enables the gripper with zero torque so you can open and close the jaws by hand. Do not disable the motor to free the jaws.
 
+With `zero_gravity_on_collection=true`, a successful connect logs `zero-gravity drag-teach active`. If the arm holds its pose instead, check that `enable_on_connect` is `true` and that the service was restarted. If the jaws still resist your hand, `gripper_enable_on_connect` is still `true`.
+
 A fitted gripper requires measured payload mass and centre of mass. The setup wizard asks for them when motion is enabled; only the operator can measure them. The client applies the configured values at startup while the arm is disabled and verifies the readback before enabling. `sudo litearm arm payload <kg> <x> <y> <z>` applies the same values during maintenance.
 
 Keep `robot.calibration_dir`, `dataset.root`, and `inference.inference_log_path` absolute. `litearm setup` writes paths under `/var/lib/litearm`; a relative path in a hand-edited file resolves against the service directory and can be replaced during an upgrade.
 
-`litearm doctor` decodes the whole file with the same schema as the service startup. An unknown field, a wrong value type, or an invalid combination such as mismatched arm and gripper enable flags is reported as a `configuration decode` failure.
+`litearm doctor` decodes the whole file with the same schema as the service startup. An unknown field, a wrong value type, or an invalid combination such as mismatched arm and gripper enable flags outside zero-gravity mode is reported as a `configuration decode` failure.
 
 ## 4. Dataset fields
 

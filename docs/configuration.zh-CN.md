@@ -33,6 +33,7 @@ sudo systemctl restart litearm-robot-client
     "calibration_dir": "/var/lib/litearm/calibration",
     "enable_on_startup": true,
     "enable_on_connect": true,
+    "zero_gravity_on_collection": true,
     "cameras": {
       "wrist": {
         "type": "opencv",
@@ -93,11 +94,11 @@ sudo systemctl restart litearm-robot-client
 | `robot.calibration_dir` | `null` | 每台设备独立的标定文件。`litearm setup` 写入 `/var/lib/litearm/calibration`。 |
 | `robot.enable_on_startup` | `false` | MQTT 启动前使能机械臂并保持当前姿态。`litearm setup --enable-motion` 会设为 `true`。 |
 | `robot.enable_on_connect` | `false` | 操作连接时使能机械臂。`litearm setup --enable-motion` 会设为 `true`。 |
-| `robot.gripper_enable_on_connect` | `false` | 操作连接时使能 LiteGrip。`gripper_present=true` 时必须与 `robot.enable_on_connect` 相同。 |
+| `robot.gripper_enable_on_connect` | `false` | 操作连接时使能 LiteGrip。`gripper_present=true` 且 `zero_gravity_on_collection=false` 时必须与 `robot.enable_on_connect` 相同；零重力拖拽模式下可以设为 `false`，让夹爪保持柔顺、可手动开合。 |
 | `robot.startup_payload_mass_kg` | `null` | 实测末端负载质量，单位 kg。安装夹爪并开启启动使能时必填。 |
 | `robot.startup_payload_com_m` | `null` | 法兰坐标系下的实测负载质心，`[x, y, z]`，单位米。 |
 | `robot.disable_on_disconnect` | `false` | 操作断开后保持机械臂使能。 |
-| `robot.zero_gravity_on_collection` | `false` | 采集期间进入拖拽示教模式。配置向导会写入 `true`。 |
+| `robot.zero_gravity_on_collection` | `false` | 采集期间进入拖拽示教模式。配置向导会写入 `true`。采集期间需要 `enable_on_connect=true` 且 `teleop.passive_recording=false`。 |
 | `robot.cameras.wrist.index_or_path` | `auto` | `auto` 按 USB 身份解析；也接受 by-id 路径。 |
 | `robot.cameras.wrist.width` | `640` | 采集宽度。 |
 | `robot.cameras.wrist.height` | `480` | 采集高度。 |
@@ -107,11 +108,13 @@ sudo systemctl restart litearm-robot-client
 
 零重力拖拽模式（`robot.zero_gravity_on_collection=true`）下，可以在 `robot.enable_on_connect=true` 且 `teleop.passive_recording=false` 时把 `robot.gripper_enable_on_connect` 设为 `false`。客户端会以零力矩使能夹爪，可手动开合；不要通过禁用电机来让夹爪变松。
 
+`zero_gravity_on_collection=true` 时，连接成功后日志应出现 `zero-gravity drag-teach active`。机械臂保持姿态不浮起时，检查 `enable_on_connect` 是否为 `true`，以及是否重启了服务。夹爪仍然抵抗手动开合时，`gripper_enable_on_connect` 仍为 `true`。
+
 安装夹爪时，必须提供实测的负载质量和质心。配置向导会在开启运动时询问这些值，但测量只能由操作人员完成。客户端启动时会在机械臂未使能的状态下应用配置值，并在使能前校验回读值。维护时可使用 `sudo litearm arm payload <kg> <x> <y> <z>` 应用相同的值。
 
 `robot.calibration_dir`、`dataset.root` 和 `inference.inference_log_path` 必须使用绝对路径。`litearm setup` 会写入 `/var/lib/litearm` 下的路径；手工编辑时使用相对路径，会相对服务目录解析，并可能在升级时被替换。
 
-`litearm doctor` 会按服务启动时相同的 schema 解码整个配置文件。未知字段、类型错误，或机械臂与夹爪使能开关不一致等组合错误，都会报告为 `configuration decode` 失败。
+`litearm doctor` 会按服务启动时相同的 schema 解码整个配置文件。未知字段、类型错误，或零重力模式之外机械臂与夹爪使能开关不一致等组合错误，都会报告为 `configuration decode` 失败。
 
 ## 4. 数据字段
 
