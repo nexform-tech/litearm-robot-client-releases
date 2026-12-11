@@ -165,6 +165,35 @@ Remote inference is optional. A deployment that only collects data leaves `model
 | `teleop.passive_recording` | `true` records measured joint poses without sending motor targets. Set `false` when `robot.enable_on_connect=true`; `litearm_echo` rejects the combination. |
 | `video_streams.left_wrist_camera` | Public URL that the platform reports to the browser. Use `https://<robot-host>:8443`. |
 
+### Video streams
+
+The client starts one HTTPS WebRTC server per camera only when `video_streams` is not empty. The platform reports the configured panes to the operator browser, and the browser connects to the robot directly on TCP 8443. The client does not require video streaming to start or enter zero-gravity drag mode.
+
+```json
+"video_streams": {
+  "left_wrist_camera": "https://192.168.1.20:8443"
+},
+"video_stream": {
+  "port": 8443,
+  "bind_host": "0.0.0.0",
+  "fps": 30,
+  "cert_dir": ".tmp/video-certs"
+}
+```
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `video_stream.port` | `8443` | HTTPS port used when the URL does not specify one. |
+| `video_stream.bind_host` | `0.0.0.0` | Local bind address. |
+| `video_stream.fps` | `30` | Stream frame rate. |
+| `video_stream.cert_dir` | `.tmp/video-certs` | Certificate directory, resolved from the service working directory. |
+| `video_stream.camera_slots` | `{}` | Override the platform pane name for a camera. Defaults: `wrist` to `left_wrist_camera`, `front` to `head_camera`. |
+
+- The URL host must be reachable from the operator browser. `127.0.0.1` works only when the browser runs on the robot host.
+- With two cameras, the front camera uses `head_camera` and the next port (`8444`) on the same host unless you provide an explicit URL or set `camera_slots`.
+- The client generates a self-signed certificate under `cert_dir`. It covers the URL host, `localhost`, and the host's local IP addresses. Open `https://<robot-host>:8443/` once in the browser and accept the certificate before the platform video pane connects.
+- Allow inbound TCP 8443 from the operator network. Empty `video_streams` reports no streams to the platform and leaves the video panes empty.
+
 ## 8. Secrets
 
 - Store the MQTT password only in `config.local.json` at mode 0600.

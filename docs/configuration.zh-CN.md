@@ -165,6 +165,35 @@ sudo systemctl restart litearm-robot-client
 | `teleop.passive_recording` | `true` 只记录实测关节姿态，不发送电机目标。`robot.enable_on_connect=true` 时必须设为 `false`；`litearm_echo` 会拒绝该组合。 |
 | `video_streams.left_wrist_camera` | 平台上报给浏览器的公开 URL，使用 `https://<robot-host>:8443`。 |
 
+### 视频流
+
+只有 `video_streams` 非空时，客户端才会为每个相机启动一个 HTTPS WebRTC 服务。平台把配置的视频窗格上报给操作员浏览器，浏览器通过 TCP 8443 直连机器人。启动服务和进入零重力拖拽都不依赖视频流。
+
+```json
+"video_streams": {
+  "left_wrist_camera": "https://192.168.1.20:8443"
+},
+"video_stream": {
+  "port": 8443,
+  "bind_host": "0.0.0.0",
+  "fps": 30,
+  "cert_dir": ".tmp/video-certs"
+}
+```
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `video_stream.port` | `8443` | URL 未指定端口时使用的 HTTPS 端口。 |
+| `video_stream.bind_host` | `0.0.0.0` | 本地绑定地址。 |
+| `video_stream.fps` | `30` | 视频流帧率。 |
+| `video_stream.cert_dir` | `.tmp/video-certs` | 证书目录，相对服务工作目录解析。 |
+| `video_stream.camera_slots` | `{}` | 覆盖相机对应的平台窗格名。默认 `wrist` 对应 `left_wrist_camera`，`front` 对应 `head_camera`。 |
+
+- URL 主机必须能被操作员浏览器访问。只有浏览器运行在机器人主机上时，`127.0.0.1` 才可用。
+- 使用两个相机时，前置相机使用 `head_camera` 和同一主机上的下一个端口（`8444`），除非显式提供 URL 或设置 `camera_slots`。
+- 客户端在 `cert_dir` 下生成自签名证书，覆盖 URL 主机、`localhost` 和主机本地 IP。首次连接前，在浏览器打开 `https://<robot-host>:8443/` 并接受证书，平台视频窗格才能连上。
+- 对操作员网络放行 TCP 8443 入站。`video_streams` 为空时，客户端不向平台上报视频流，视频窗格保持空白。
+
 ## 8. 密钥
 
 - MQTT 密码只存放在权限 0600 的 `config.local.json`。

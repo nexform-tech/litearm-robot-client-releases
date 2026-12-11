@@ -196,7 +196,7 @@ The service starts the client only. It does not command motion until the platfor
 
 1. Open the device page for the robot ID.
 2. Confirm the device is online.
-3. Open the video pane when the video stream is configured. The browser connects to the robot on TCP 8443.
+3. Open the video pane when the video stream is configured. The browser connects to the robot on TCP 8443. Before the first connection, open `https://<robot-host>:8443/` in the browser and accept the self-signed certificate; use a host that the browser can reach.
 4. Complete the safety check in [Safety](safety.md), then enable motion and restart:
 
    ```bash
