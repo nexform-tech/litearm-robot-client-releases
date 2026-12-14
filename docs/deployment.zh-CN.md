@@ -49,6 +49,20 @@ ls -l /dev/video0
 
 机械臂通常是 `/dev/ttyACM0`。相机路径按 USB 身份解析，即使设备在 `/dev/video0` 和 `/dev/video2` 之间变化，也不需要修改配置。
 
+连接 LiteGrip 后，在配置客户端前确认 SocketCAN 接口：
+
+```bash
+ip -br link
+```
+
+夹爪通常显示为 `can0`；部分主机会枚举为 `can1` 或更高。把这里显示的名称写入 `robot.gripper_channel`。接口必须为 UP。若为 DOWN，用配置的比特率拉起：
+
+```bash
+sudo ip link set can1 up type can bitrate 1000000
+```
+
+客户端不会拉起该接口，也不会持久化该设置；请把拉起命令加入主机的开机配置。
+
 **不要**在机械臂处于急停或故障状态时启动客户端。启动服务前先释放物理急停。
 
 ## 3. 下载并校验安装包
@@ -123,7 +137,7 @@ sudo litearm setup
 /etc/litearm/client.env             可选的环境变量密钥，权限 0600
 ```
 
-向导不会打印 MQTT 密码。相机无法解析，或生成的配置无法按客户端 schema 解码时，向导会拒绝写入配置；串口由 doctor 单独检查。
+向导不会打印 MQTT 密码。相机无法解析，或生成的配置无法按客户端 schema 解码时，向导会拒绝写入配置。0.8.0 中，合法的 OpenCV 相机配置也会被报为 `configuration is invalid: KeyError: 'opencv'`；见下面的手工配置步骤。串口由 doctor 单独检查。
 
 默认情况下，向导保持运动门控关闭：`robot.enable_on_startup`、`robot.enable_on_connect` 和
 `inference.allow_remote_motion` 都是 false。先完成第 8 步的安全检查，再用相同参数开启：
@@ -145,6 +159,17 @@ sudo litearm setup --enable-motion \
 开启启动保持后，下一次服务启动会立即使能机械臂。保持工作区无人，物理急停可触及。
 
 无夹爪机械臂在夹爪问题中选 No。客户端随后暴露 `joint1.pos` 到 `joint7.pos`，并省略所有 LiteGrip 操作。
+
+### 向导失败时的手工配置
+
+0.8.0 中，`litearm setup` 会以 `configuration is invalid: KeyError: 'opencv'` 退出，且不写文件。按[配置参考](configuration.zh-CN.md)手工创建 `/etc/litearm/config.local.json`，然后设置属主和权限：
+
+```bash
+sudo chown litearm:litearm /etc/litearm/config.local.json
+sudo chmod 0600 /etc/litearm/config.local.json
+```
+
+安装 LiteGrip 时，保持且只保持一个标定来源（`robot.gripper_mount` 或 `robot.gripper_calibration_path`），并把 `robot.gripper_channel` 设为第 2 步确认的接口。服务启动路径能正常解码同一份文件；失败只发生在 setup 和 doctor 的解码路径。
 
 ### 机械臂维护
 
@@ -178,7 +203,7 @@ sudo litearm doctor
 
 doctor 会检查主机、安装包、配置、服务、串口、相机、按需检查 CAN 接口、MQTT 连通性、按需检查推理端点，以及磁盘剩余空间。每项输出 `PASS`、`WARN` 或 `FAIL`，出现 `FAIL` 时退出码非零。
 
-预期结果：所有必需项都是 `PASS`。启动运动前先处理 `FAIL`。参见[故障排查](troubleshooting.zh-CN.md)。
+预期结果：所有必需项都是 `PASS`。0.8.0 中，合法的 OpenCV 相机配置可能让 `configuration decode` 报 `KeyError: 'opencv'`；若 `litearm logs` 显示服务已加载配置并连接 MQTT，可继续。其余 `FAIL` 必须在启动运动前解决。参见[故障排查](troubleshooting.zh-CN.md)。
 
 ## 7. 启动服务
 
@@ -196,13 +221,15 @@ litearm logs -f
 
 1. 打开机器人 ID 对应的设备页面。
 2. 确认设备在线。
-3. 配置了视频流时，打开视频窗格。浏览器通过 TCP 8443 连接机器人。
+3. 配置了视频流时，打开视频窗格。浏览器通过 TCP 8443 连接机器人。首次连接前，在浏览器打开 `https://<robot-host>:8443/` 并接受自签名证书；主机地址必须能被浏览器访问。
 4. 完成[安全说明](safety.zh-CN.md)中的检查，然后开启运动门控并重启：
 
    ```bash
    sudo litearm setup --enable-motion
    sudo systemctl restart litearm-robot-client
    ```
+
+   若 `litearm setup --enable-motion` 以 `configuration is invalid: KeyError: 'opencv'` 退出，改为在 `/etc/litearm/config.local.json` 中把 `robot.enable_on_startup`、`robot.enable_on_connect` 和 `inference.allow_remote_motion` 设为 `true`，然后重启服务。
 
    重启后机械臂会使能。保持工作区无人，物理急停可触及。
 5. 在空旷工作区以低速执行第一次操作。

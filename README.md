@@ -40,6 +40,8 @@ sudo litearm doctor
 sudo systemctl enable --now litearm-robot-client
 ```
 
+On 0.8.0, `litearm setup` exits with `configuration is invalid: KeyError: 'opencv'` and writes no file. Follow the manual configuration steps in the deployment guide.
+
 Read the [deployment guide](docs/deployment.md) before connecting hardware.
 
 ## Documentation
